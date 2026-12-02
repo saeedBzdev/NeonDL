@@ -207,6 +207,7 @@ class _AddSheetState extends State<AddSheet> {
       fileName: name,
       saveDir: dir,
       threads: _threads.round(),
+      smart: m.settings.smartParts,
       kind: _isFtp ? TaskKind.ftp : (_isHls ? TaskKind.hls : TaskKind.http),
       headers: parseHeaderLines(_headers.text),
       cookies: _cookies.text.trim(),
@@ -296,7 +297,9 @@ class _AddSheetState extends State<AddSheet> {
             ),
             const SizedBox(height: 8),
             Row(children: [
-              Text(tr('تعداد رشته‌ها'), style: TextStyle(color: p.muted)),
+              // Smart download: the slider is the maximum, the size picks the count.
+              Text(widget.services.manager.settings.smartParts ? tr('حداکثر رشته‌ها') : tr('تعداد رشته‌ها'),
+                  style: TextStyle(color: p.muted)),
               Expanded(
                 child: Slider(
                     value: _threads, min: 1, max: 32, divisions: 31, label: fa(_threads.round()), onChanged: (v) => setState(() => _threads = v)),
@@ -352,6 +355,12 @@ class _AddSheetState extends State<AddSheet> {
       chips.add(pr.resumable
           ? chip(tr('قابل ادامه (Range)'), Neon.green, Icons.check_circle_rounded)
           : chip(tr('بدون پشتیبانی ادامه — تک‌رشته'), Neon.orange, Icons.warning_amber_rounded));
+      if (widget.services.manager.settings.smartParts && pr.resumable && pr.total > 0 && !_isFtp) {
+        final n = smartPartCount(pr.total, _threads.round());
+        chips.add(Container(
+            key: const ValueKey('smart-parts-chip'),
+            child: chip(tr('دانلود هوشمند: {n} بخش', {'n': fa(n)}), Neon.cyan, Icons.auto_awesome_rounded)));
+      }
     }
     if (_probeError != null) chips.add(chip(_probeError!, Neon.red, Icons.error_outline_rounded));
     if (chips.isEmpty) return Text(tr('لینک را وارد کن تا اطلاعات فایل بررسی شود.'), style: TextStyle(color: p.muted, fontSize: 12));

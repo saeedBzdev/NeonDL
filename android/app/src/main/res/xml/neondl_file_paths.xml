@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paths NeonDL may hand to other apps when the user taps "Open" on a finished
+     download: shared storage (default /storage/emulated/0/Download/NeonDL), the
+     app's own dirs and — for a custom save folder on an SD card — any path. -->
+<paths>
+    <external-path name="external" path="." />
+    <external-files-path name="external_files" path="." />
+    <external-cache-path name="external_cache" path="." />
+    <files-path name="files" path="." />
+    <cache-path name="cache" path="." />
+    <root-path name="root" path="." />
+</paths>

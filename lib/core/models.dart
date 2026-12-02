@@ -79,7 +79,14 @@ class DownloadTask {
   String url;
   String fileName;
   String saveDir;
+  /// Fixed part count, or the maximum when [smart] is on.
   int threads;
+  /// "Smart download" (v1.6): the part count is picked from the file size
+  /// (capped by [threads]) when the download starts.
+  bool smart;
+  /// Parts (connections) actually used, decided when the file was split;
+  /// 0 = not decided yet / legacy task (then [threads] applies).
+  int parts;
   TaskStatus status;
   TaskKind kind;
   int totalBytes; // -1 unknown
@@ -127,6 +134,8 @@ class DownloadTask {
     required this.fileName,
     required this.saveDir,
     this.threads = 8,
+    this.smart = false,
+    this.parts = 0,
     this.status = TaskStatus.queued,
     this.kind = TaskKind.http,
     this.totalBytes = -1,
@@ -174,6 +183,8 @@ class DownloadTask {
         'fileName': fileName,
         'saveDir': saveDir,
         'threads': threads,
+        'smart': smart,
+        'parts': parts,
         'status': status.name,
         'kind': kind.name,
         'total': totalBytes,
@@ -217,6 +228,8 @@ class DownloadTask {
       fileName: j['fileName'],
       saveDir: j['saveDir'],
       threads: j['threads'] ?? 8,
+      smart: j['smart'] ?? false,
+      parts: j['parts'] ?? 0,
       status: st,
       kind: TaskKind.values.firstWhere((k) => k.name == j['kind'], orElse: () => TaskKind.http),
       totalBytes: j['total'] ?? -1,
@@ -288,6 +301,9 @@ class AppSettings {
   String userAgent;
   int maxRetries;
   bool askedBattery;
+  /// "Smart download" (v1.6, default on): parts chosen by file size, capped
+  /// by [defaultThreads].
+  bool smartParts;
   // Which network downloads may run on (any = no restriction).
   NetworkMode networkMode;
 
@@ -300,12 +316,14 @@ class AppSettings {
     this.window = const TimeWindow(),
     this.style = AppStyle.neon,
     this.background = 'auto',
-    this.language = 'fa',
+    // Fresh installs start in English (v1.6). A saved choice is kept.
+    this.language = 'en',
     this.clipboardMonitor = true,
     this.autoChecksum = true,
     this.userAgent = kDefaultUA,
     this.maxRetries = 5,
     this.askedBattery = false,
+    this.smartParts = true,
     this.networkMode = NetworkMode.any,
   });
 
@@ -324,6 +342,7 @@ class AppSettings {
         'ua': userAgent,
         'maxRetries': maxRetries,
         'askedBattery': askedBattery,
+        'smart': smartParts,
         'netMode': networkMode.name,
       };
 
@@ -337,19 +356,21 @@ class AppSettings {
         style: AppStyle.values.firstWhere((t) => t.name == j['style'], orElse: () => AppStyle.neon),
         // v1.0 had only `theme` (navy | amoled | light)
         background: j['bg'] ?? switch (j['theme']) { 'amoled' => 'amoled', 'light' => 'light', _ => 'auto' },
+        // Settings saved by v1.0 have no `lang`: that app was Persian-only, so keep it.
         language: j['lang'] ?? 'fa',
         clipboardMonitor: j['clipboard'] ?? true,
         autoChecksum: j['autoChecksum'] ?? true,
-        // Old built-in defaults (NeonDL/1.0–1.4) migrate to the current one;
+        // Old built-in defaults (NeonDL/1.0–1.5) migrate to the current one;
         // custom UAs are kept as typed.
-        userAgent: (j['ua'] == null || RegExp(r'^NeonDL/1\.[0-4] \(Linux; Android\)$').hasMatch('${j['ua']}')) ? kDefaultUA : j['ua'],
+        userAgent: (j['ua'] == null || RegExp(r'^NeonDL/1\.[0-5] \(Linux; Android\)$').hasMatch('${j['ua']}')) ? kDefaultUA : j['ua'],
         maxRetries: j['maxRetries'] ?? 5,
         askedBattery: j['askedBattery'] ?? false,
+        smartParts: j['smart'] ?? true,
         networkMode: NetworkMode.values.firstWhere((m) => m.name == j['netMode'], orElse: () => NetworkMode.any),
       );
 }
 
-const kDefaultUA = 'NeonDL/1.5 (Linux; Android)';
+const kDefaultUA = 'NeonDL/1.6 (Linux; Android)';
 
 /// User-Agent presets (name -> UA string), grouped by browser. Used by the
 /// Settings default and the per-download Advanced Options.

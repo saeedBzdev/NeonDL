@@ -27,7 +27,7 @@ Future<void> loadFonts() async {
   final vz = [for (final w in ['Light', 'Regular', 'Medium', 'Bold', 'ExtraBold']) 'assets/fonts/Vazirmatn-$w.ttf'];
   await load('Vazirmatn', vz);
   await load('Roboto', vz);
-  final root = Platform.environment['FLUTTER_ROOT'] ?? (throw StateError('FLUTTER_ROOT is not set; run via flutter test'));
+  final root = Platform.environment['FLUTTER_ROOT'] ?? '/tmp/sdk/flutter';
   await load('NotoSansSC', ['tool/screens/fonts/NotoSansSC-Regular.otf', 'tool/screens/fonts/NotoSansSC-Bold.otf']);
   await load('MaterialIcons', ['$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
 }
@@ -205,4 +205,42 @@ void main() {
             await t.drag(find.descendant(of: find.byType(Drawer), matching: find.byType(Scrollable)).first, const Offset(0, -600));
             await t.pump(const Duration(milliseconds: 400));
           }));
+
+  // v1.6.0: one progress-bar segment per connection (uneven per-part progress,
+  // as in a real download), and the "Smart download" setting.
+  void unevenParts() {
+    final m = Services.I.manager;
+    const fill = [.95, .7, .82, .4, .66, .9, .55, .3, .75, .6, .88, .45, .5, .72, .35, .8];
+    for (final t in m.tasks.where((t) => t.kind == TaskKind.http && t.status != TaskStatus.completed && t.totalBytes > 0)) {
+      t.smart = true;
+      t.parts = smartPartCount(t.totalBytes, t.threads);
+      t.segments = splitRanges(t.totalBytes, t.parts);
+      for (var i = 0; i < t.segments.length; i++) {
+        final g = t.segments[i];
+        g.done = (g.length * (t.status == TaskStatus.failed ? fill[i % 16] * .2 : fill[(i + t.fileName.length) % 16])).round();
+      }
+      t.downloadedBytes = doneBytes(t.segments);
+    }
+  }
+
+  Future<void> smartSetting(WidgetTester t) async {
+    final sw = find.byKey(const ValueKey('smart-download'));
+    await t.scrollUntilVisible(sw, 250, scrollable: find.byType(Scrollable).first);
+    await t.pump(const Duration(milliseconds: 200));
+    await Scrollable.ensureVisible(t.element(sw), alignment: .35);
+    await t.pump(const Duration(milliseconds: 400));
+  }
+
+  testWidgets('v1.6.0 segmented bars – English, material you light', (t) async {
+    unevenParts();
+    await shot(t, 'segmented_bars_en_light', Section.downloads, dir: 'v1.6.0', style: AppStyle.materialYou, bg: 'light', lang: 'en');
+  });
+  testWidgets('v1.6.0 segmented bars – Persian, neon dark', (t) async {
+    unevenParts();
+    await shot(t, 'segmented_bars_fa_dark', Section.downloads, dir: 'v1.6.0');
+  });
+  testWidgets('v1.6.0 smart download setting – English',
+      (t) => shot(t, 'smart_download_setting_en', Section.settings, dir: 'v1.6.0', lang: 'en', act: () => smartSetting(t)));
+  testWidgets('v1.6.0 smart download setting – Persian',
+      (t) => shot(t, 'smart_download_setting_fa', Section.settings, dir: 'v1.6.0', act: () => smartSetting(t)));
 }

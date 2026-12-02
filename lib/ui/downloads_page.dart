@@ -1,12 +1,11 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
-import 'package:open_filex/open_filex.dart';
+import 'file_open.dart';
 
 import '../core/fmt.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/scheduler.dart';
+import '../core/segments.dart';
 import '../services.dart';
 import 'add_sheet.dart';
 import 'home.dart';
@@ -847,8 +846,11 @@ class TaskCard extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t.fileName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: p.text)),
                 const SizedBox(height: 7),
-                NeonBar(t.progress,
-                    color: c, indeterminate: t.status == TaskStatus.downloading && t.totalBytes <= 0 || t.status == TaskStatus.merging),
+                TaskProgressBar(t.progress,
+                    // One segment per connection while a multi-part download is unfinished.
+                    parts: t.status == TaskStatus.completed ? null : partProgress(t, live: m.livePositions(t.id)),
+                    color: c,
+                    indeterminate: t.status == TaskStatus.downloading && t.totalBytes <= 0 || t.status == TaskStatus.merging),
                 const SizedBox(height: 6),
                 Text('${fa(sizeLine)}${extra.isEmpty ? '' : '  ·  ${fa(extra.join('  ·  '))}'}',
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: p.muted)),
@@ -889,15 +891,11 @@ class TaskCard extends StatelessWidget {
       case TaskStatus.failed:
         return IconButton(onPressed: () => m.retry(t.id), icon: const Icon(Icons.refresh_rounded, color: Neon.cyan));
       case TaskStatus.completed:
+        // Opens the file itself (same logic as "Open" in the details sheet).
         return IconButton(
-            onPressed: () {
-              final path = t.kind == TaskKind.torrent ? '${t.saveDir}/${t.fileName}' : t.filePath;
-              if (File(path).existsSync()) {
-                OpenFilex.open(path);
-              } else {
-                showTaskSheet(context, services, t);
-              }
-            },
+            key: ValueKey('open-${t.id}'),
+            tooltip: tr('باز کردن'),
+            onPressed: () => openTaskFile(context, services, t),
             icon: const Icon(Icons.open_in_new_rounded, color: Neon.green));
       default:
         return const SizedBox(width: 48, child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))));

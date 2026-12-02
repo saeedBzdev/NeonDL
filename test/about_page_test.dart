@@ -103,7 +103,7 @@ void main() {
     final title = tester.getCenter(find.text('کانال تلگرام'));
     expect(mark.dx, greaterThan(title.dx));
     // Version with Persian digits.
-    expect(find.textContaining('۱.۵.۱'), findsOneWidget);
+    expect(find.textContaining('۱.۶.۰'), findsOneWidget);
   });
 
   Future<List<String>> pumpAbout(WidgetTester tester, String lang, {(String, int)? installed, bool openOk = true}) async {

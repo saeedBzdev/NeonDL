@@ -489,6 +489,72 @@ class NeonBar extends StatelessWidget {
   }
 }
 
+/// Progress bar split into one segment per connection (v1.6): each segment
+/// fills with its own part's progress, with small gaps between them. Same
+/// height / colours as [NeonBar]; the first part sits at the reading start
+/// (right in RTL). See `partProgress()` in core/segments.dart.
+class SegmentedNeonBar extends StatelessWidget {
+  final List<double> parts;
+  final Color color;
+  final double gap;
+  const SegmentedNeonBar(this.parts, {super.key, this.color = Neon.cyan, this.gap = 2});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final c = color == Neon.cyan ? p.accent : color;
+    final h = p.expressive ? 8.0 : 6.0;
+    // Very many parts on a narrow card: thinner gaps so the fills stay visible.
+    return LayoutBuilder(builder: (ctx, cs) {
+      final n = parts.length;
+      final g = n > 1 && cs.maxWidth.isFinite && (cs.maxWidth - gap * (n - 1)) / n < 6 ? 1.0 : gap;
+      return SizedBox(
+        height: h,
+        child: Row(children: [
+          for (var i = 0; i < n; i++) ...[
+            if (i > 0) SizedBox(width: g),
+            Expanded(
+              child: Container(
+                key: ValueKey('seg-$i'),
+                decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(h / 2)),
+                alignment: AlignmentDirectional.centerStart,
+                child: FractionallySizedBox(
+                  widthFactor: parts[i].clamp(0.0, 1.0),
+                  heightFactor: 1,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(h / 2),
+                      gradient: LinearGradient(colors: [c.withValues(alpha: .75), c]),
+                      boxShadow: p.expressive ? null : [BoxShadow(color: c.withValues(alpha: .35), blurRadius: 5)],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ]),
+      );
+    });
+  }
+}
+
+/// Plain bar, or one segment per connection while a multi-part download is
+/// unfinished ([parts] from `partProgress()`; null → plain bar).
+class TaskProgressBar extends StatelessWidget {
+  final double value;
+  final List<double>? parts;
+  final Color color;
+  final bool indeterminate;
+  const TaskProgressBar(this.value, {super.key, this.parts, this.color = Neon.cyan, this.indeterminate = false});
+  @override
+  Widget build(BuildContext context) {
+    final ps = parts;
+    if (!indeterminate && ps != null && ps.length > 1) {
+      return SegmentedNeonBar(ps, key: const ValueKey('segmented-bar'), color: color);
+    }
+    return NeonBar(value, key: const ValueKey('plain-bar'), color: color, indeterminate: indeterminate);
+  }
+}
+
 /// Settings-style group container (glass aware).
 class GroupCard extends StatelessWidget {
   final List<Widget> children;

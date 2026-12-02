@@ -74,6 +74,12 @@ kotlin {
     }
 }
 
+dependencies {
+    // androidx.core.content.FileProvider for "Open" on finished downloads. Same version the
+    // flutter_foreground_task plugin already pulls in (core-ktx 1.15.0), so nothing new is resolved.
+    implementation("androidx.core:core:1.15.0")
+}
+
 flutter {
     source = "../.."
 }

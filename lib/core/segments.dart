@@ -150,3 +150,84 @@ String sanitizeFileName(String s) {
 
 /// ETA in seconds, -1 when unknown.
 int etaSeconds(int remaining, int speed) => (speed <= 0 || remaining < 0) ? -1 : (remaining / speed).ceil();
+
+// ------------------------------------------------------------ smart parts (v1.6)
+
+const int _mb = 1024 * 1024;
+
+/// "Smart download": number of parts (connections) for a file of [total]
+/// bytes, never above the user's maximum [maxParts]. Unknown size or a server
+/// without Range support → 1.
+///
+/// | size          | parts |
+/// |---------------|-------|
+/// | < 5 MB        | 1     |
+/// | 5 – 50 MB     | 2     |
+/// | 50 – 200 MB   | 4     |
+/// | 200 MB – 1 GB | 8     |
+/// | > 1 GB        | 16    |
+int smartPartCount(int total, int maxParts, {bool resumable = true}) {
+  final cap = maxParts < 1 ? 1 : maxParts;
+  if (!resumable || total <= 0) return 1;
+  final int n;
+  if (total < 5 * _mb) {
+    n = 1;
+  } else if (total < 50 * _mb) {
+    n = 2;
+  } else if (total < 200 * _mb) {
+    n = 4;
+  } else if (total <= 1024 * _mb) {
+    n = 8;
+  } else {
+    n = 16;
+  }
+  return n < cap ? n : cap;
+}
+
+/// Parts (connections) to use for [task]: smart table or the fixed count.
+int partsFor(DownloadTask task, int total, bool resumable) =>
+    task.smart ? smartPartCount(total, task.threads, resumable: resumable) : (resumable ? task.threads.clamp(1, 64) : 1);
+
+/// Number of parts the task actually uses (decided when the download started).
+/// Legacy tasks (before v1.6) used `threads`; the initial split also enforces
+/// the minimum segment size, which is why the split length is the truth.
+int effectivePartCount(DownloadTask t) {
+  if (t.totalBytes <= 0 || !t.resumable) return 1;
+  final n = t.parts > 0 ? t.parts : t.threads;
+  return splitRanges(t.totalBytes, n).length;
+}
+
+/// Per-part progress (0..1 each) of a segmented download, or null when the
+/// task should show a plain bar: single connection, unknown size, not
+/// resumable, HLS or torrent. Each part is one of the initial ranges the file
+/// was split into; work stealing later splits ranges further, so the fill of a
+/// part is the share of its bytes already written by any segment.
+/// [live] optionally maps a segment to the next byte its worker will write
+/// (ahead of the durable `done`).
+List<double>? partProgress(DownloadTask t, {Map<Segment, int>? live}) {
+  if (t.kind != TaskKind.http && t.kind != TaskKind.ftp) return null;
+  if (!t.resumable || t.totalBytes <= 0 || t.segments.isEmpty) return null;
+  final n = t.parts > 0 ? t.parts : t.threads;
+  final ranges = splitRanges(t.totalBytes, n);
+  if (ranges.length < 2) return null;
+  // Written spans [a, b) of all segments.
+  final spans = <List<int>>[];
+  for (final s in t.segments) {
+    final pos = live?[s];
+    final done = pos != null ? (pos - s.start).clamp(0, s.length) : s.done.clamp(0, s.length);
+    if (done > 0) spans.add([s.start, s.start + done]);
+  }
+  return [
+    for (final r in ranges)
+      () {
+        var got = 0;
+        final a = r.start, b = r.end + 1;
+        for (final sp in spans) {
+          final lo = sp[0] > a ? sp[0] : a;
+          final hi = sp[1] < b ? sp[1] : b;
+          if (hi > lo) got += hi - lo;
+        }
+        return (got / r.length).clamp(0.0, 1.0).toDouble();
+      }(),
+  ];
+}

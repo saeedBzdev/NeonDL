@@ -21,23 +21,52 @@ class MainActivity : FlutterActivity() {
     }
     override fun shouldDestroyEngineWithHost(): Boolean = false
 
-    private var pendingShared: String? = null
-    private var pendingOpen: Map<String, String?>? = null
     private var pickResult: MethodChannel.Result? = null
 
-    companion object { private const val REQ_PICK_TXT = 4711; private const val MAX_TXT = 8 * 1024 * 1024 }
+    companion object {
+        private const val REQ_PICK_TXT = 4711; private const val MAX_TXT = 8 * 1024 * 1024
+
+        // Shares / notification taps are kept process-wide (not per activity instance) because
+        // the Flutter engine outlives every activity. Until Dart has pulled once (takeShared /
+        // takeOpen at startup) they wait here; afterwards each one is pushed to Dart right away.
+        // v1.5.1 kept them in the activity and Dart pulled only once per process, so a share that
+        // created a new activity instance (another app's task) was never delivered.
+        private val pendingShared = ArrayList<String>()
+        private val pendingOpen = ArrayList<Map<String, String?>>()
+        @Volatile private var dartPulledShared = false
+        @Volatile private var dartPulledOpen = false
+    }
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
-        pendingShared = extractShared(intent)
-        pendingOpen = extractOpen(intent)
+        // Re-created after process death or relaunched from Recents: the intent is the old share
+        // that was already handled — don't open it a second time.
+        val fromHistory = ((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        if (savedInstanceState == null && !fromHistory) handleIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val ch = flutterEngine?.let { MethodChannel(it.dartExecutor.binaryMessenger, "neondl/system") }
-        extractShared(intent)?.let { s -> ch?.invokeMethod("shared", s) }
-        extractOpen(intent)?.let { o -> ch?.invokeMethod("open", o) }
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        FileOpener.resumePendingInstall(this)
+    }
+
+    private fun systemChannel(): MethodChannel? =
+        flutterEngine?.let { MethodChannel(it.dartExecutor.binaryMessenger, "neondl/system") }
+
+    private fun handleIntent(i: Intent?) {
+        val ch = systemChannel()
+        extractShared(i)?.let { s ->
+            if (dartPulledShared && ch != null) ch.invokeMethod("shared", s) else pendingShared.add(s)
+        }
+        extractOpen(i)?.let { o ->
+            if (dartPulledOpen && ch != null) ch.invokeMethod("open", o) else pendingOpen.add(o)
+        }
     }
 
     /** Tap on a download notification: open the finished file / the task. */
@@ -95,7 +124,9 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun extractShared(i: Intent?): String? = when (i?.action) {
-        Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)
+        // EXTRA_TEXT may be a CharSequence (e.g. a Spanned from some apps): getStringExtra() is null then.
+        Intent.ACTION_SEND -> (i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+            ?: i.getStringExtra(Intent.EXTRA_SUBJECT))?.takeIf { it.isNotBlank() }
         Intent.ACTION_VIEW -> i.dataString
         else -> null
     }
@@ -116,8 +147,16 @@ class MainActivity : FlutterActivity() {
                     "openNotificationSettings" -> result.success(openNotificationSettings())
                     "openUrl" -> result.success(openUrl(call.argument<String>("url")))
                     "appVersion" -> result.success(appVersion())
-                    "takeShared" -> { result.success(pendingShared); pendingShared = null }
-                    "takeOpen" -> { result.success(pendingOpen); pendingOpen = null }
+                    "takeShared" -> {
+                        dartPulledShared = true
+                        result.success(pendingShared.lastOrNull()); pendingShared.clear()
+                    }
+                    "takeOpen" -> {
+                        dartPulledOpen = true
+                        result.success(pendingOpen.lastOrNull()); pendingOpen.clear()
+                    }
+                    "openFile" -> result.success(FileOpener.open(this, call.argument<String>("path"),
+                        call.argument<String>("mime"), call.argument<String>("title")))
                     "pickTextFile" -> pickTextFile(result)
                     "networkType" -> result.success(networkType())
                     "manufacturer" -> result.success(Build.MANUFACTURER ?: "")

@@ -3,11 +3,11 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:open_filex/open_filex.dart';
 
 import '../core/fmt.dart';
 import '../core/links.dart';
 import '../core/manager.dart';
+import '../core/version.dart';
 import '../services.dart';
 import 'about_page.dart';
 import 'add_sheet.dart';
@@ -16,6 +16,7 @@ import 'archive_page.dart';
 import 'browser_page.dart';
 import 'downloads_page.dart';
 import 'extractor_page.dart';
+import 'file_open.dart';
 import 'help_page.dart';
 import 'remote_page.dart';
 import 'settings_page.dart';
@@ -186,8 +187,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _onOpen(Map<String, String?> req) {
     if (!mounted) return;
     final path = req['path'];
-    if (path != null && File(path).existsSync()) {
-      OpenFilex.open(path);
+    if (path != null && FileSystemEntity.typeSync(path) == FileSystemEntityType.file) {
+      openPathWithFeedback(context, s, path);
       return;
     }
     final t = req['id'] == null ? null : s.manager.byId(req['id']!);
@@ -361,7 +362,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               Flexible(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(tr('نئون دانلود'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: p.text)),
-                  Text('NeonDL · v1.5', style: TextStyle(fontSize: 12, color: p.muted)),
+                  Text('NeonDL · v$kAppMajorMinor', style: TextStyle(fontSize: 12, color: p.muted)),
                 ]),
               ),
             ]),

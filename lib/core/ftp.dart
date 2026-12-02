@@ -115,7 +115,9 @@ class FtpDownloader {
       final p = await probeFtp(task.url, user: _user, pass: _pass);
       task.totalBytes = p.total;
       task.resumable = p.resumable;
-      task.segments = p.resumable ? splitRanges(p.total, task.threads) : [];
+      // v1.6: smart / fixed part count, at most 8 FTP connections; remembered in task.parts.
+      task.segments = p.resumable ? splitRanges(p.total, partsFor(task, p.total, true).clamp(1, 8)) : [];
+      task.parts = task.segments.isEmpty ? 1 : task.segments.length;
       final f = File(partPath);
       if (await f.exists()) await f.delete();
       if (p.resumable) {
@@ -142,7 +144,8 @@ class FtpDownloader {
   // ------------------------------------------------------------ segmented
   Future<void> _runSegmented() async {
     if (!segmentsCover(task.segments, task.totalBytes)) {
-      task.segments = splitRanges(task.totalBytes, task.threads);
+      task.segments = splitRanges(task.totalBytes, _workerCount);
+      task.parts = task.segments.length;
     }
     final f = File(partPath);
     if (!await f.exists()) {
@@ -156,7 +159,7 @@ class FtpDownloader {
     Object? fatal;
     final workers = <Future>[];
     // FTP servers usually cap parallel connections: at most 8 workers.
-    for (var i = 0; i < task.threads.clamp(1, 8); i++) {
+    for (var i = 0; i < _workerCount; i++) {
       workers.add(_worker().catchError((e) {
         fatal ??= e;
         _stopped = true;
@@ -168,6 +171,12 @@ class FtpDownloader {
       throw DownloadError('incomplete segments');
     }
   }
+
+  /// Live write position per segment (for the per-part progress bar).
+  Map<Segment, int> get livePositions => Map.unmodifiable(_live);
+
+  int get _workerCount =>
+      (task.parts > 0 ? task.parts : (task.smart ? partsFor(task, task.totalBytes, true) : task.threads)).clamp(1, 8);
 
   Segment? _nextSegment() {
     for (final s in task.segments) {

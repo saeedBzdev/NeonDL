@@ -2,6 +2,33 @@
 
 All notable changes to NeonDL (نئون دانلود). Versions follow `versionName (versionCode)`.
 
+## [1.6.0] (8) — 2026-12-02
+
+### Added
+- **Smart download** (دانلود هوشمند, Settings → Download, on by default): the number of parts is chosen from the
+  file size — < 5 MB → 1, 5–50 MB → 2, 50–200 MB → 4, 200 MB–1 GB → 8, > 1 GB → 16 — never above the
+  "Max connections" setting, and 1 when the server has no Range support. Off = the fixed count as before.
+  The add sheet shows the part count it will use.
+- **Segmented progress bar**: a multi-part download shows one bar segment per connection actually used, each
+  filling with its own part's progress (list and details sheet). Single-connection, unknown-size, HLS and torrent
+  downloads keep the normal bar.
+- Details sheet shows the connections actually used (and "smart").
+
+### Changed
+- Default app name is **NeonDL** (launcher label and titles); fresh installs start in **English**
+  (a saved language choice is kept; فارسی / العربية / 简体中文 still available).
+- Default connections: 8.
+- User-Agent `NeonDL/1.6 (Linux; Android)` (saved built-in 1.0–1.5 UAs migrate).
+
+### Fixed
+- **Open** (باز کردن) on a finished download did nothing after the app's screen had been closed once. Opening now
+  works every time, detects the type of files without an extension (e.g. "view"), offers the system chooser for
+  unknown types, explains in a message when no app can open a file, and hands **APKs to the system installer**
+  (asks for "Install unknown apps" if needed and continues afterwards).
+- The **open icon** on a completed item opens the file directly instead of the details.
+- **Sharing a link to NeonDL** opened the add window only the first time; now every share opens it — cold start,
+  while the app is open or in the background, and the same link again.
+
 ## [1.5.1] (7) — 2026-12-01
 
 ### Added

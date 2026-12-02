@@ -253,8 +253,21 @@ class _SettingsPageState extends State<SettingsPage> {
       ]),
       SectionTitle(tr('دانلود')),
       group([
-        sliderRow(tr('رشته‌ی پیش‌فرض'), Icons.call_split_rounded, Neon.cyan, st.defaultThreads.toDouble(), 1, 32,
-            (v) => setState(() => st.defaultThreads = v.round())),
+        SwitchListTile(
+          key: const ValueKey('smart-download'),
+          contentPadding: EdgeInsets.zero,
+          secondary: const NeonTile(Icons.auto_awesome_rounded, Neon.cyan, size: 36),
+          value: st.smartParts,
+          onChanged: (v) {
+            st.smartParts = v;
+            _save();
+          },
+          title: Text(tr('دانلود هوشمند')),
+          subtitle: Text(tr('تعداد بخش‌ها بر اساس حجم فایل انتخاب می‌شود (حداکثر تا عدد زیر)؛ مثلاً فایل ۲۰ مگابایتی با ۲ بخش.'),
+              style: TextStyle(color: p.muted, fontSize: 12)),
+        ),
+        sliderRow(st.smartParts ? tr('حداکثر رشته‌ها') : tr('رشته‌ی پیش‌فرض'), Icons.call_split_rounded, Neon.cyan,
+            st.defaultThreads.toDouble(), 1, 32, (v) => setState(() => st.defaultThreads = v.round())),
         sliderRow(tr('دانلود همزمان'), Icons.layers_rounded, Neon.purple, st.maxConcurrent.toDouble(), 1, 10,
             (v) => setState(() => st.maxConcurrent = v.round())),
         sliderRow(tr('تلاش مجدد'), Icons.refresh_rounded, Neon.orange, st.maxRetries.toDouble(), 0, 10, (v) => setState(() => st.maxRetries = v.round())),

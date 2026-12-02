@@ -182,7 +182,11 @@ class HttpDownloader {
         task.resumable = p.resumable;
         task.etag = p.etag;
         task.lastModified = p.lastModified;
-        task.segments = p.resumable ? splitRanges(p.total, task.threads) : [];
+        // v1.6: the part count is decided here (smart table by size or the fixed
+        // count) and remembered in task.parts, so the UI can draw one bar segment
+        // per connection and a resume keeps the same split.
+        task.segments = p.resumable ? splitRanges(p.total, partsFor(task, p.total, true)) : [];
+        task.parts = task.segments.isEmpty ? 1 : task.segments.length;
         final f = File(partPath);
         if (await f.exists()) await f.delete();
         if (p.resumable) {
@@ -236,7 +240,8 @@ class HttpDownloader {
   // ------------------------------------------------------------ segmented
   Future<void> _runSegmented() async {
     if (!segmentsCover(task.segments, task.totalBytes)) {
-      task.segments = splitRanges(task.totalBytes, task.threads);
+      task.segments = splitRanges(task.totalBytes, task.parts > 0 ? task.parts : partsFor(task, task.totalBytes, true));
+      task.parts = task.segments.length;
     }
     final f = File(partPath);
     if (!await f.exists()) {
@@ -250,7 +255,7 @@ class HttpDownloader {
     }
     Object? fatal;
     final workers = <Future>[];
-    for (var i = 0; i < task.threads.clamp(1, 32); i++) {
+    for (var i = 0; i < _workerCount; i++) {
       workers.add(_worker().catchError((e) {
         fatal ??= e;
         _stopped = true;
@@ -261,7 +266,8 @@ class HttpDownloader {
     if (fatal is _RestartSignal) {
       // Server file changed (If-Range mismatch): restart from zero once.
       _stopped = false;
-      task.segments = splitRanges(task.totalBytes, task.threads);
+      task.segments = splitRanges(task.totalBytes, _workerCount);
+      task.parts = task.segments.length;
       _live.clear();
       _assigned.clear();
       return _runSegmented();
@@ -270,6 +276,12 @@ class HttpDownloader {
       throw DownloadError('incomplete segments');
     }
   }
+
+  /// Connections for a segmented run: the decided part count (legacy tasks: threads).
+  int get _workerCount => (task.parts > 0 ? task.parts : task.threads).clamp(1, 32);
+
+  /// Live write position per segment (for the per-part progress bar).
+  Map<Segment, int> get livePositions => Map.unmodifiable(_live);
 
   Segment? _nextSegment() {
     for (final s in task.segments) {
@@ -389,7 +401,7 @@ class HttpDownloader {
         pos += chunk.length;
         _live[seg] = pos > seg.end + 1 ? seg.end + 1 : pos;
         meter.add(chunk.length);
-        final per = task.threads > 0 ? meter.bytesPerSec ~/ task.threads : meter.bytesPerSec;
+        final per = meter.bytesPerSec ~/ _workerCount;
         if (buf.length >= adaptiveBufferSize(per)) await writeBuf();
         final now = DateTime.now().millisecondsSinceEpoch;
         if (sinceCommit >= 4 * 1024 * 1024 || now - lastCommit > 1000) {

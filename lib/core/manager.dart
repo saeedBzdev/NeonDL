@@ -260,6 +260,7 @@ class DownloadManager extends Notifier {
               fileName: name,
               saveDir: settings.saveDir,
               threads: settings.defaultThreads,
+              smart: settings.smartParts,
               kind: isFtp ? TaskKind.ftp : (hls ? TaskKind.hls : TaskKind.http),
               headers: Map.of(headers),
               cookies: cookies,
@@ -303,6 +304,7 @@ class DownloadManager extends Notifier {
     if (t.status == TaskStatus.completed) {
       // re-download from scratch
       t.segments = [];
+      t.parts = 0; // decided again (smart table / current count)
       t.totalBytes = -1;
       t.downloadedBytes = 0;
       t.hashResult = null;
@@ -624,6 +626,15 @@ class DownloadManager extends Notifier {
 
   bool isRunning(String id) => _runs.containsKey(id);
   int get activeCount => _runs.length;
+  /// Live write positions of a running segmented HTTP/FTP download (for the
+  /// per-part progress bar), or null.
+  Map<Segment, int>? livePositions(String id) {
+    final r = _runs[id]?.runner;
+    if (r is HttpDownloader) return r.livePositions;
+    if (r is FtpDownloader) return r.livePositions;
+    return null;
+  }
+
   TorrentRunner? torrentRunner(String id) {
     final r = _runs[id]?.runner;
     return r is TorrentRunner ? r : null;

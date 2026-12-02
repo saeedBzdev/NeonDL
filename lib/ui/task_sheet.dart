@@ -2,14 +2,15 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../core/checksum.dart';
 import '../core/fmt.dart';
 import '../core/models.dart';
+import '../core/segments.dart';
 import '../services.dart';
 import 'downloads_page.dart';
+import 'file_open.dart';
 import 'home.dart';
 import 'theme.dart';
 import '../l10n/l10n.dart';
@@ -114,7 +115,8 @@ class _TaskSheetState extends State<_TaskSheet> {
         Expanded(child: Text(t.fileName, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.text))),
       ]),
       const SizedBox(height: 14),
-      NeonBar(t.progress, color: c),
+      TaskProgressBar(t.progress,
+          parts: t.status == TaskStatus.completed ? null : partProgress(t, live: m.livePositions(t.id)), color: c),
       const SizedBox(height: 6),
       Text('${statusFa(t, networkBlocked: m.networkBlocked)} · ${fa((t.progress * 100).toStringAsFixed(1))}$pct', style: TextStyle(color: c, fontWeight: FontWeight.w700)),
       if ((t.kind == TaskKind.http || t.kind == TaskKind.ftp) && t.segments.length > 1) ...[
@@ -126,7 +128,8 @@ class _TaskSheetState extends State<_TaskSheet> {
       kv(tr('مسیر'), t.kind == TaskKind.torrent ? '${t.saveDir}/${t.fileName}' : t.filePath, ltr: true),
       kv(tr('حجم'), fa('${sz(t.downloadedBytes)} / ${sz(t.totalBytes)}')),
       kv(tr('نوع'), switch (t.kind) { TaskKind.http => 'HTTP ${t.resumable ? tr('(قابل ادامه)') : tr('(تک‌رشته)')}', TaskKind.hls => 'HLS · ${tr('{a}/{b} قطعه', {'a': fa(t.hlsDone), 'b': fa(t.hlsTotal)})}', TaskKind.torrent => tr('تورنت'), TaskKind.ftp => 'FTP' }),
-      kv(tr('رشته‌ها'), fa(t.threads)),
+      // Connections actually used (v1.6); before the start: the fixed count or "smart (max n)".
+      kv(tr('رشته‌ها'), _partsLabel(t)),
       if (t.proxy != null && t.proxy!.enabled) kv(tr('پروکسی'), t.proxy.toString(), ltr: true),
       if (t.peakSpeed > 0) kv(tr('بیشینه سرعت'), sp(t.peakSpeed)),
       // Unknown creation date (records saved before createdAt existed):
@@ -146,7 +149,8 @@ class _TaskSheetState extends State<_TaskSheet> {
               label: Text(t.status == TaskStatus.failed ? tr('تلاش دوباره') : tr('دانلود مجدد'))),
         if (t.status == TaskStatus.completed)
           FilledButton.icon(
-              onPressed: () => OpenFilex.open(t.kind == TaskKind.torrent ? '${t.saveDir}/${t.fileName}' : t.filePath),
+              key: const ValueKey('sheet-open'),
+              onPressed: () => openTaskFile(context, widget.services, t),
               icon: const Icon(Icons.open_in_new_rounded),
               label: Text(tr('باز کردن'))),
         OutlinedButton.icon(onPressed: () => showQr(context, t.magnet ?? t.url), icon: const Icon(Icons.qr_code_2_rounded), label: const Text('QR Code')),
@@ -214,6 +218,16 @@ class _TaskSheetState extends State<_TaskSheet> {
       ],
     ]);
   }
+}
+
+String _partsLabel(DownloadTask t) {
+  if (t.kind != TaskKind.http && t.kind != TaskKind.ftp) return fa(t.threads);
+  final decided = t.parts > 0 || t.segments.isNotEmpty || (t.totalBytes > 0 && !t.resumable);
+  if (decided) {
+    final n = effectivePartCount(t);
+    return t.smart ? '${fa(n)} · ${tr('هوشمند')}' : fa(n);
+  }
+  return t.smart ? tr('هوشمند (حداکثر {n})', {'n': fa(t.threads)}) : fa(t.threads);
 }
 
 /// Visual map of segments (which byte ranges are done).

@@ -80,6 +80,31 @@ class Services {
     }
   }
 
+  /// Test hook: what the native side sends for a share (method `shared`).
+  @visibleForTesting
+  void debugDeliverShared(String text) => _shared.add(text);
+
+  /// Test hook: replaces the native `openFile` call.
+  @visibleForTesting
+  Future<String> Function(String path, String mime)? fileOpenerOverride;
+
+  /// Opens a finished download with another app (channel `neondl/system`,
+  /// method `openFile`, see FileOpener.kt). [mime] comes from `detectMime`.
+  /// Returns `ok`, `missing`, `dir`, `unreadable`, `noapp`, `installPermission`,
+  /// `unsupported` or `error:<detail>`.
+  Future<String> openFile(String path, String mime, {String? title}) async {
+    final o = fileOpenerOverride;
+    if (o != null) return o(path, mime);
+    if (!isAndroid) return 'unsupported';
+    try {
+      return await _ch.invokeMethod<String>('openFile', {'path': path, 'mime': mime, 'title': title}) ?? 'error:null';
+    } on PlatformException catch (e) {
+      return 'error:${e.code}';
+    } catch (e) {
+      return 'error:$e';
+    }
+  }
+
   /// Installed package version as (name, code), or null off Android / on error.
   Future<(String, int)?> appVersion() async {
     if (!isAndroid) return null;

@@ -86,9 +86,9 @@ void main() {
       expect(old.userAgent, kDefaultUA);
     });
 
-    test('built-in NeonDL UAs up to 1.4 migrate to the current default; custom ones stay', () {
-      expect(kDefaultUA, 'NeonDL/1.5 (Linux; Android)');
-      for (final v in ['1.0', '1.1', '1.2', '1.3', '1.4']) {
+    test('built-in NeonDL UAs up to 1.5 migrate to the current default; custom ones stay', () {
+      expect(kDefaultUA, 'NeonDL/1.6 (Linux; Android)');
+      for (final v in ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5']) {
         expect(AppSettings.fromJson({'ua': 'NeonDL/$v (Linux; Android)'}).userAgent, kDefaultUA, reason: v);
       }
       expect(AppSettings.fromJson({'ua': 'NeonDL/1.3 custom'}).userAgent, 'NeonDL/1.3 custom');
@@ -111,7 +111,8 @@ void main() {
     }
     final s = Services.I;
     s.manager.store = Store(Directory.systemTemp.createTempSync('l10n').path);
-    s.manager.settings = AppSettings(saveDir: '/tmp');
+    // Start in Persian (since v1.6 a fresh install defaults to English).
+    s.manager.settings = AppSettings(saveDir: '/tmp', language: 'fa');
     await tester.pumpWidget(NeonDlApp(services: s, skipStartup: true, initialSection: Section.settings));
     await tester.pump();
     expect(find.text('تنظیمات'), findsWidgets);
