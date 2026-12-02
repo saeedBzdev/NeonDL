@@ -1,0 +1,1 @@
+Smart download picks the number of parts from the file size. The segmented progress bar shows each connection's progress, and details show the connections used. Fresh installs start in English and the default connections are now 8. Fixed: Open on finished downloads, the open icon, and the share intent opening the add sheet every time.
