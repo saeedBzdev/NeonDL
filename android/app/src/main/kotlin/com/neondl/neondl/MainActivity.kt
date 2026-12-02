@@ -1,0 +1,211 @@
+package com.neondl.neondl
+
+import android.annotation.SuppressLint
+import android.content.ComponentName
+import android.content.Intent
+import android.media.MediaScannerConnection
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.PowerManager
+import android.provider.Settings
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterActivity() {
+    // Use the process-wide engine created by NeonApp and keep it alive when the activity dies.
+    override fun getCachedEngineId(): String {
+        (application as NeonApp).ensureEngine()
+        return NeonApp.ENGINE_ID
+    }
+    override fun shouldDestroyEngineWithHost(): Boolean = false
+
+    private var pendingShared: String? = null
+    private var pendingOpen: Map<String, String?>? = null
+    private var pickResult: MethodChannel.Result? = null
+
+    companion object { private const val REQ_PICK_TXT = 4711; private const val MAX_TXT = 8 * 1024 * 1024 }
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        pendingShared = extractShared(intent)
+        pendingOpen = extractOpen(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val ch = flutterEngine?.let { MethodChannel(it.dartExecutor.binaryMessenger, "neondl/system") }
+        extractShared(intent)?.let { s -> ch?.invokeMethod("shared", s) }
+        extractOpen(intent)?.let { o -> ch?.invokeMethod("open", o) }
+    }
+
+    /** Tap on a download notification: open the finished file / the task. */
+    private fun extractOpen(i: Intent?): Map<String, String?>? = when (i?.action) {
+        Notifs.OPEN_FILE, Notifs.OPEN_TASK -> mapOf("id" to i.getStringExtra("id"), "path" to i.getStringExtra("path"))
+        else -> null
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_PICK_TXT) return
+        val r = pickResult ?: return
+        pickResult = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) { r.success(null); return }
+        Thread {
+            val out = try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    val buf = java.io.ByteArrayOutputStream()
+                    val chunk = ByteArray(64 * 1024)
+                    while (buf.size() < MAX_TXT) {
+                        val n = input.read(chunk)
+                        if (n < 0) break
+                        buf.write(chunk, 0, n)
+                    }
+                    decodeText(buf.toByteArray())
+                }
+            } catch (e: Exception) { null }
+            runOnUiThread { if (out == null) r.error("read", "cannot read file", null) else r.success(out) }
+        }.start()
+    }
+
+    /** UTF-8 by default; honours UTF-8 / UTF-16 byte-order marks. */
+    private fun decodeText(b: ByteArray): String = when {
+        b.size >= 3 && b[0] == 0xEF.toByte() && b[1] == 0xBB.toByte() && b[2] == 0xBF.toByte() ->
+            String(b, 3, b.size - 3, Charsets.UTF_8)
+        b.size >= 2 && b[0] == 0xFF.toByte() && b[1] == 0xFE.toByte() -> String(b, 2, b.size - 2, Charsets.UTF_16LE)
+        b.size >= 2 && b[0] == 0xFE.toByte() && b[1] == 0xFF.toByte() -> String(b, 2, b.size - 2, Charsets.UTF_16BE)
+        else -> String(b, Charsets.UTF_8)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun pickTextFile(result: MethodChannel.Result) {
+        pickResult?.success(null)
+        pickResult = result
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain")
+            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/plain"))
+        try { startActivityForResult(i, REQ_PICK_TXT) } catch (e: Exception) {
+            // Fallback for devices without a DocumentsUI handler for OPEN_DOCUMENT
+            try {
+                startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain"), REQ_PICK_TXT)
+            } catch (e2: Exception) { pickResult = null; result.error("picker", "no file picker", null) }
+        }
+    }
+
+    private fun extractShared(i: Intent?): String? = when (i?.action) {
+        Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)
+        Intent.ACTION_VIEW -> i.dataString
+        else -> null
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "neondl/system")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isIgnoringBatteryOptimizations" -> {
+                        val pm = getSystemService(POWER_SERVICE) as PowerManager
+                        result.success(pm.isIgnoringBatteryOptimizations(packageName))
+                    }
+                    "requestIgnoreBatteryOptimizations" -> result.success(openBatterySettings())
+                    "openAutostart" -> result.success(openMiuiAutostart())
+                    "openAppSettings" -> result.success(tryStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName"))))
+                    "openNotificationSettings" -> result.success(openNotificationSettings())
+                    "openUrl" -> result.success(openUrl(call.argument<String>("url")))
+                    "appVersion" -> result.success(appVersion())
+                    "takeShared" -> { result.success(pendingShared); pendingShared = null }
+                    "takeOpen" -> { result.success(pendingOpen); pendingOpen = null }
+                    "pickTextFile" -> pickTextFile(result)
+                    "networkType" -> result.success(networkType())
+                    "manufacturer" -> result.success(Build.MANUFACTURER ?: "")
+                    "sdkInt" -> result.success(Build.VERSION.SDK_INT)
+                    "publicDownloads" -> result.success(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath)
+                    "scanFile" -> {
+                        val path = call.argument<String>("path")
+                        if (path != null) MediaScannerConnection.scanFile(this, arrayOf(path), null, null)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    /** Active network transport for the download network-mode setting. */
+    private fun networkType(): String {
+        return try {
+            val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return "none"
+            val t = transportOf(caps)
+            if (t != "vpn") return t
+            // A VPN (e.g. NeonVPN) is the active network: look through to the
+            // physical network underneath. Android prefers Wi-Fi over cellular
+            // for the default network, so Wi-Fi wins when both are up.
+            var under = "vpn"
+            @Suppress("DEPRECATION")
+            for (n in cm.allNetworks) {
+                val c = cm.getNetworkCapabilities(n) ?: continue
+                if (c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) continue
+                if (!c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) continue
+                if (!c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)) continue
+                val k = transportOf(c)
+                if (k == "wifi" || k == "ethernet") return k
+                if (k == "mobile") under = k
+            }
+            under
+        } catch (e: Exception) {
+            "other"
+        }
+    }
+
+    private fun transportOf(caps: android.net.NetworkCapabilities): String = when {
+        // A VPN's capabilities may also list its underlying transport; the
+        // physical transport is what matters for Wi-Fi-only / data-only.
+        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
+        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) -> "vpn"
+        else -> "other"
+    }
+
+    /** Opens an http(s) link with whatever handles it (e.g. Telegram for t.me, else the browser). */
+    private fun openUrl(url: String?): Boolean {
+        val u = url?.let { Uri.parse(it) } ?: return false
+        if (u.scheme != "https" && u.scheme != "http") return false
+        return tryStart(Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE))
+    }
+
+    private fun appVersion(): Map<String, Any>? = try {
+        val pi = if (Build.VERSION.SDK_INT >= 33)
+            packageManager.getPackageInfo(packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0))
+        else @Suppress("DEPRECATION") packageManager.getPackageInfo(packageName, 0)
+        val code = if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else @Suppress("DEPRECATION") pi.versionCode
+        mapOf("name" to (pi.versionName ?: ""), "code" to code)
+    } catch (e: Exception) { null }
+
+    /** Per-app notification settings (Android 8+), falling back to the app details page. */
+    private fun openNotificationSettings(): Boolean {
+        if (Build.VERSION.SDK_INT >= 26 &&
+            tryStart(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))) return true
+        return tryStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+    }
+
+    private fun tryStart(i: Intent): Boolean = try {
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); true
+    } catch (e: Exception) { false }
+
+    private fun openMiuiAutostart(): Boolean {
+        val i = Intent().setComponent(ComponentName("com.miui.securitycenter",
+            "com.miui.permcenter.autostart.AutoStartManagementActivity"))
+        return tryStart(i) || tryStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:$packageName")))
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun openBatterySettings(): Boolean =
+        tryStart(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            || tryStart(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+}

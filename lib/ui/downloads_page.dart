@@ -1,0 +1,906 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:open_filex/open_filex.dart';
+
+import '../core/fmt.dart';
+import '../core/links.dart';
+import '../core/models.dart';
+import '../core/scheduler.dart';
+import '../services.dart';
+import 'add_sheet.dart';
+import 'home.dart';
+import 'task_sheet.dart';
+import 'theme.dart';
+import '../l10n/l10n.dart';
+
+enum _Filter { all, active, done, failed }
+
+/// Category filter (ADM-style, by file type). Order matches the reference:
+/// All, Others, Archives, Programs, Video, Music, Images, Documents, Torrents.
+enum _Cat { all, others, archives, programs, video, music, images, documents, torrents }
+
+/// Time filter. Week/Month/Year are rolling windows (last 7 / 30 / 365 days).
+enum _Time { all, today, yesterday, week, month, year }
+
+/// Bottom list padding so the floating dock never covers the last item.
+const double kDockClearance = 120;
+
+class DownloadsPage extends StatefulWidget {
+  final Services services;
+  final void Function(Section) onNavigate;
+  const DownloadsPage({super.key, required this.services, required this.onNavigate});
+
+  /// Top-bar actions (AppBar, built by HomeShell): filter + search first,
+  /// then the existing extractor / resume-all / pause-all. The filter and
+  /// search buttons call back into this page's state via the callbacks
+  /// HomeShell wires with a GlobalKey.
+  static List<Widget> appBarActions(BuildContext context, Services s, void Function(Section) go,
+          {required VoidCallback onFilter, required VoidCallback onSearch}) =>
+      [
+        IconButton(
+            tooltip: tr('فیلتر'),
+            onPressed: onFilter,
+            icon: const Icon(Icons.filter_list_rounded)),
+        IconButton(
+            tooltip: tr('جستجو'),
+            onPressed: onSearch,
+            icon: const Icon(Icons.search_rounded)),
+        IconButton(
+            tooltip: tr('استخراج لینک'),
+            onPressed: () => go(Section.extractor),
+            icon: const Icon(Icons.travel_explore_rounded)),
+        IconButton(
+            tooltip: tr('شروع همه'),
+            onPressed: s.manager.resumeAll,
+            icon: const Icon(Icons.play_circle_outline_rounded)),
+        IconButton(
+            tooltip: tr('توقف همه'),
+            onPressed: s.manager.pauseAll,
+            icon: const Icon(Icons.pause_circle_outline_rounded)),
+      ];
+
+  @override
+  State<DownloadsPage> createState() => DownloadsPageState();
+}
+
+/// Public so HomeShell can drive it from the AppBar via a GlobalKey
+/// (filter panel + search toggle).
+class DownloadsPageState extends State<DownloadsPage> {
+  _Filter _filter = _Filter.all;
+  _Cat _cat = _Cat.all;
+  _Time _time = _Time.all;
+  String _query = '';
+  bool _searching = false;
+  final _searchCtrl = TextEditingController();
+  final Set<String> _sel = {};
+
+  Services get s => widget.services;
+
+  @override
+  void initState() {
+    super.initState();
+    s.notificationsEnabled.addListener(_onNotifEnabled);
+  }
+
+  void _onNotifEnabled() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    s.notificationsEnabled.removeListener(_onNotifEnabled);
+    super.dispose();
+  }
+
+  /// Opens the ADM-style filter panel (bottom sheet with Category + Time).
+  void openFilterPanel() {
+    if (!mounted) return;
+    _openFilterPanel();
+  }
+
+  /// Toggles the search field under the header; closing it clears the query.
+  void toggleSearch() {
+    if (!mounted) return;
+    setState(() {
+      _searching = !_searching;
+      if (!_searching) {
+        _query = '';
+        _searchCtrl.clear();
+      }
+    });
+  }
+
+  bool _match(DownloadTask t) => _statusMatch(t) && _catMatches(t, _cat) && _timeMatches(t, _time) && _queryMatches(t);
+
+  bool get _filtersActive => _cat != _Cat.all || _time != _Time.all;
+
+  static String _catLabel(_Cat c) => switch (c) {
+        _Cat.all => tr('همه'),
+        _Cat.others => tr('بقیه'),
+        _Cat.archives => tr('آرشیو'),
+        _Cat.programs => tr('برنامه'),
+        _Cat.video => tr('ویدیو'),
+        _Cat.music => tr('موزیک'),
+        _Cat.images => tr('عکس'),
+        _Cat.documents => tr('اسناد'),
+        _Cat.torrents => tr('تورنت'),
+      };
+
+  static String _timeLabel(_Time t) => switch (t) {
+        _Time.all => tr('همه'),
+        _Time.today => tr('امروز'),
+        _Time.yesterday => tr('دیروز'),
+        _Time.week => tr('هفته'),
+        _Time.month => tr('ماه'),
+        _Time.year => tr('سال'),
+      };
+
+  /// The filter rows moved into the panel, so an active category / time
+  /// filter would otherwise be invisible on the list. This strip shows each
+  /// active one with an × to clear it; tapping the label reopens the panel.
+  Widget _activeFiltersRow() {
+    final p = context.pal;
+    Widget pill(Key key, String text, VoidCallback onClear) => Padding(
+          padding: const EdgeInsetsDirectional.only(end: 6),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: _openFilterPanel,
+              child: Container(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 4, 4),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  color: p.accent.withValues(alpha: p.dark ? .22 : .16),
+                  border: Border.all(color: p.accent.withValues(alpha: .6)),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(text, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: p.accent)),
+                  InkResponse(
+                    key: key,
+                    radius: 14,
+                    onTap: onClear,
+                    child: Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: Icon(Icons.close_rounded, size: 16, color: p.accent),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        );
+    return Padding(
+      key: const ValueKey('active-filters'),
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+      child: Row(children: [
+        Icon(Icons.filter_list_rounded, size: 18, color: p.muted),
+        const SizedBox(width: 6),
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              if (_cat != _Cat.all)
+                pill(const ValueKey('active-cat-clear'), '${tr('دسته‌بندی')}: ${_catLabel(_cat)}',
+                    () => setState(() => _cat = _Cat.all)),
+              if (_time != _Time.all)
+                pill(const ValueKey('active-time-clear'), '${tr('زمان')}: ${_timeLabel(_time)}',
+                    () => setState(() => _time = _Time.all)),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  /// Live search by file name (case-insensitive).
+  bool _queryMatches(DownloadTask t) =>
+      _query.isEmpty || t.fileName.toLowerCase().contains(_query.toLowerCase());
+
+  bool _statusMatch(DownloadTask t) => switch (_filter) {
+        _Filter.all => true,
+        _Filter.active => t.status != TaskStatus.completed && t.status != TaskStatus.failed,
+        _Filter.done => t.status == TaskStatus.completed,
+        _Filter.failed => t.status == TaskStatus.failed,
+      };
+
+  /// File-type category of a task. Torrents first (magnet / .torrent file),
+  /// HLS is video; the rest follow the extension classifier in links.dart.
+  _Cat _categoryOf(DownloadTask t) {
+    if (t.kind == TaskKind.torrent) return _Cat.torrents;
+    if (t.kind == TaskKind.hls) return _Cat.video;
+    return switch (classify(t.fileName)) {
+      LinkType.video => _Cat.video,
+      LinkType.audio => _Cat.music,
+      LinkType.image => _Cat.images,
+      LinkType.document => _Cat.documents,
+      LinkType.archive => _Cat.archives,
+      LinkType.app => _Cat.programs,
+      LinkType.stream => _Cat.video,
+      LinkType.torrent => _Cat.torrents,
+      LinkType.other => _Cat.others,
+    };
+  }
+
+  bool _catMatches(DownloadTask t, _Cat c) => c == _Cat.all || _categoryOf(t) == c;
+
+  /// Rolling time windows. Unknown creation date (epoch sentinel, see
+  /// models.dart) counts only as All / Year.
+  bool _timeMatches(DownloadTask t, _Time tm) {
+    if (tm == _Time.all) return true;
+    final created = t.createdAt;
+    if (created.millisecondsSinceEpoch <= 0) return tm == _Time.year;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return switch (tm) {
+      _Time.all => true,
+      _Time.today => !created.isBefore(today),
+      // Calendar arithmetic (not 24 h) so DST days in other zones stay correct.
+      _Time.yesterday => !created.isBefore(DateTime(now.year, now.month, now.day - 1)) && created.isBefore(today),
+      _Time.week => !created.isBefore(now.subtract(const Duration(days: 7))),
+      _Time.month => !created.isBefore(now.subtract(const Duration(days: 30))),
+      _Time.year => !created.isBefore(now.subtract(const Duration(days: 365))),
+    };
+  }
+
+  /// Faceted counts: category counts are taken over the status + time +
+  /// search filtered tasks, time counts over the status + category + search
+  /// filtered ones.
+  int _catCount(_Cat c) {
+    final base = s.manager.tasks.where((t) => _statusMatch(t) && _timeMatches(t, _time) && _queryMatches(t));
+    return c == _Cat.all ? base.length : base.where((t) => _categoryOf(t) == c).length;
+  }
+
+  int _timeCount(_Time tm) {
+    final base = s.manager.tasks.where((t) => _statusMatch(t) && _catMatches(t, _cat) && _queryMatches(t));
+    return base.where((t) => _timeMatches(t, tm)).length;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ManagerBuilder(
+      manager: s.manager,
+      builder: (context) {
+        final m = s.manager;
+        final list = m.tasks.where(_match).toList();
+        // Keep only visible selections: tasks hidden by the status / category /
+        // time filters must not be paused, resumed or deleted by the bar.
+        final visible = {for (final t in list) t.id};
+        _sel.removeWhere((id) => !visible.contains(id));
+        return Stack(children: [
+          Column(children: [
+            _header(),
+            _notifWarning(),
+            if (_searching) _searchRow(),
+            if (_filtersActive) _activeFiltersRow(),
+            if (_sel.isNotEmpty) _selectionBar(),
+            Expanded(
+              child: list.isEmpty
+                  ? (m.tasks.isNotEmpty && (_filtersActive || _query.isNotEmpty) ? _noMatch() : _empty())
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 14, kDockClearance),
+                      itemCount: list.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (c, i) => TaskCard(
+                        task: list[i],
+                        services: s,
+                        selected: _sel.contains(list[i].id),
+                        selecting: _sel.isNotEmpty,
+                        onLongPress: () => setState(() => _toggle(list[i].id)),
+                        onTap: () => _sel.isNotEmpty ? setState(() => _toggle(list[i].id)) : showTaskSheet(context, s, list[i]),
+                      ),
+                    ),
+            ),
+          ]),
+          PositionedDirectional(
+            start: 0,
+            end: 0,
+            bottom: 14,
+            child: Center(child: _dock()),
+          ),
+        ]);
+      },
+    );
+  }
+
+  int _count(_Filter f) {
+    final old = _filter;
+    _filter = f;
+    final n = s.manager.tasks.where(_match).length;
+    _filter = old;
+    return n;
+  }
+
+  /// Floating liquid-glass dock: two filter tabs on each side of a central +.
+  Widget _dock() {
+    final p = context.pal;
+    Widget tab(_Filter f, IconData icon, IconData sel, String label) {
+      final on = _filter == f;
+      final c = on ? p.accent : p.text.withValues(alpha: .78);
+      final n = _count(f);
+      return Expanded(
+        child: Semantics(
+          selected: on,
+          button: true,
+          child: InkWell(
+            key: ValueKey('dock-${f.name}'),
+            borderRadius: BorderRadius.circular(22),
+            onTap: () => setState(() => _filter = f),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                color: on ? p.accent.withValues(alpha: p.dark ? .16 : .14) : Colors.transparent,
+              ),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Badge(
+                  isLabelVisible: n > 0 && f != _Filter.all && f != _Filter.done,
+                  backgroundColor: f == _Filter.failed ? Neon.red : p.accent,
+                  textColor: f == _Filter.failed ? Colors.white : p.onAccent,
+                  label: Text(fa(n), style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800)),
+                  child: Icon(on ? sel : icon, color: c, size: 23),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label,
+                      maxLines: 1,
+                      style: TextStyle(fontSize: 11, height: 1.2, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: c)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final plus = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Tooltip(
+        message: tr('دانلود جدید'),
+        child: GestureDetector(
+          key: const ValueKey('dock-add'),
+          onTap: () => showAddSheet(context, s),
+          child: Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: p.expressive ? [p.accent, Color.lerp(p.accent, Colors.black, .18)!] : [p.accent, Neon.purple]),
+              border: Border.all(color: Colors.white.withValues(alpha: .35), width: 1.2),
+              boxShadow: [BoxShadow(color: p.accent.withValues(alpha: .45), blurRadius: 18, offset: const Offset(0, 4))],
+            ),
+            child: Icon(Icons.add_rounded, size: 32, color: p.expressive ? p.onAccent : const Color(0xFF041018)),
+          ),
+        ),
+      ),
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 460),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(36),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: p.dark ? .35 : .12), blurRadius: 24, offset: const Offset(0, 8))],
+          ),
+          child: Glass(
+            forceGlass: true,
+            blur: 22,
+            radius: BorderRadius.circular(36),
+            tint: p.dark ? const Color(0xFF1B2140).withValues(alpha: p.glass ? .30 : .55) : Colors.white.withValues(alpha: .62),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            child: SizedBox(
+              height: 66,
+              child: Material(
+                type: MaterialType.transparency,
+                child: Row(children: [
+                  tab(_Filter.all, Icons.apps_outlined, Icons.apps_rounded, tr('همه')),
+                  tab(_Filter.active, Icons.downloading_outlined, Icons.downloading_rounded, tr('در جریان')),
+                  plus,
+                  tab(_Filter.done, Icons.task_alt_outlined, Icons.task_alt_rounded, tr('کامل‌شده')),
+                  tab(_Filter.failed, Icons.error_outline_rounded, Icons.error_rounded, tr('ناموفق')),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _toggle(String id) => _sel.contains(id) ? _sel.remove(id) : _sel.add(id);
+
+  Widget _header() {
+    final m = s.manager;
+    final p = context.pal;
+    final active = m.tasks.where((t) => t.isActive).length;
+    final w = m.settings.window;
+    final inW = inWindow(w, DateTime.now());
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+      child: Column(children: [
+        Glass(
+          radius: BorderRadius.circular(p.radius + 2),
+          tint: p.glass ? null : Colors.transparent,
+          child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: p.glass
+              ? null
+              : BoxDecoration(
+                  borderRadius: BorderRadius.circular(p.radius + 2),
+                  gradient: LinearGradient(colors: [p.accent.withValues(alpha: .14), Neon.purple.withValues(alpha: .10)]),
+                ),
+          child: Row(children: [
+            const NeonTile(Icons.speed_rounded, Neon.cyan, size: 44),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(active > 0 ? tr('{n} دانلود فعال', {'n': fa(active)}) : tr('آماده'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: p.text)),
+                Text(
+                    w.enabled
+                        ? (inW ? tr('بازه‌ی زمانی فعال: {a} تا {b}', {'a': fa(hhmm(w.startMinute)), 'b': fa(hhmm(w.endMinute))}) : tr('خارج از بازه‌ی زمانی — شروع {a}', {'a': fa(hhmm(w.startMinute))}))
+                        : tr('{q} در صف · حداکثر {c} همزمان', {'q': fa(m.tasks.where((t) => t.status == TaskStatus.queued).length), 'c': fa(m.settings.maxConcurrent)}),
+                    style: TextStyle(fontSize: 12.5, color: p.muted)),
+              ]),
+            ),
+            Text(sp(m.totalSpeed), style: TextStyle(fontWeight: FontWeight.w800, color: p.accent, fontSize: 15)),
+          ]),
+        ),
+        ),
+      ]),
+    );
+  }
+
+  /// "Notifications are off" banner. Shown only when the system check
+  /// positively says notifications are disabled and a download exists
+  /// that could show one. The button opens the app's system Settings page.
+  Widget _notifWarning() {
+    if (s.notificationsEnabled.value != false) return const SizedBox.shrink();
+    if (!s.manager.tasks.any((t) => t.status != TaskStatus.completed)) return const SizedBox.shrink();
+    final p = context.pal;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
+      child: Glass(
+        radius: BorderRadius.circular(p.radius),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(children: [
+            const Icon(Icons.notifications_off_rounded, color: Neon.orange, size: 22),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('اعلان‌ها خاموش‌اند'),
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: p.text)),
+                const SizedBox(height: 2),
+                Text(tr('پیشرفت دانلود در نوار اعلان دیده نمی‌شود.'),
+                    style: TextStyle(fontSize: 12, color: p.muted)),
+              ]),
+            ),
+            TextButton(onPressed: () => s.openNotificationSettings(), child: Text(tr('روشن کردن'))),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// Live search field (toggled by the AppBar magnifier). Filters by file
+  /// name; closing it clears the query.
+  Widget _searchRow() {
+    final p = context.pal;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
+      child: TextField(
+        controller: _searchCtrl,
+        autofocus: true,
+        textInputAction: TextInputAction.search,
+        onChanged: (v) => setState(() => _query = v.trim()),
+        decoration: InputDecoration(
+          hintText: tr('جستجو در دانلودها…'),
+          prefixIcon: const Icon(Icons.search_rounded),
+          suffixIcon: IconButton(
+            icon: const Icon(Icons.close_rounded),
+            onPressed: () => setState(() {
+              _searchCtrl.clear();
+              _query = '';
+              _searching = false;
+            }),
+          ),
+          filled: true,
+          fillColor: p.card,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: p.line)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: p.line)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: p.accent)),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        ),
+      ),
+    );
+  }
+
+  /// ADM-style filter panel (bottom sheet): Category section above, Time
+  /// section below, each chip with its faceted count. Tapping the active
+  /// chip returns it to All. The sheet rebuilds live as chips are tapped.
+  void _openFilterPanel() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setSheet) {
+          void pickCat(_Cat v) {
+            setState(() => _cat = _cat == v && v != _Cat.all ? _Cat.all : v);
+            setSheet(() {});
+          }
+
+          void pickTime(_Time v) {
+            setState(() => _time = _time == v && v != _Time.all ? _Time.all : v);
+            setSheet(() {});
+          }
+
+          Widget sectionLabel(String label) => Padding(
+                padding: const EdgeInsets.only(top: 14, bottom: 8),
+                child: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: context.pal.text)),
+              );
+          Widget chip(_Cat? cat, _Time? tm, String label) {
+            final selected = cat != null ? _cat == cat : _time == tm;
+            return _chip(
+              key: ValueKey(cat != null ? 'cat-${cat.name}' : 'time-${tm!.name}'),
+              label: label,
+              count: cat != null ? _catCount(cat) : _timeCount(tm!),
+              selected: selected,
+              onTap: () => cat != null ? pickCat(cat) : pickTime(tm!),
+            );
+          }
+
+          final p = context.pal;
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(c).viewInsets.bottom),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Text(tr('فیلتر'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.text)),
+                  const Spacer(),
+                  TextButton(
+                    key: const ValueKey('panel-clear'),
+                    onPressed: () {
+                      setState(() {
+                        _cat = _Cat.all;
+                        _time = _Time.all;
+                      });
+                      setSheet(() {});
+                    },
+                    child: Text(tr('پاک کردن فیلترها')),
+                  ),
+                ]),
+                sectionLabel(tr('دسته‌بندی')),
+                Wrap(spacing: 0, runSpacing: 8, children: [
+                  chip(_Cat.all, null, tr('همه')),
+                  chip(_Cat.others, null, tr('بقیه')),
+                  chip(_Cat.archives, null, tr('آرشیو')),
+                  chip(_Cat.programs, null, tr('برنامه')),
+                  chip(_Cat.video, null, tr('ویدیو')),
+                  chip(_Cat.music, null, tr('موزیک')),
+                  chip(_Cat.images, null, tr('عکس')),
+                  chip(_Cat.documents, null, tr('اسناد')),
+                  chip(_Cat.torrents, null, tr('تورنت')),
+                ]),
+                sectionLabel(tr('زمان')),
+                Wrap(spacing: 0, runSpacing: 8, children: [
+                  chip(null, _Time.all, tr('همه')),
+                  chip(null, _Time.today, tr('امروز')),
+                  chip(null, _Time.yesterday, tr('دیروز')),
+                  chip(null, _Time.week, tr('هفته')),
+                  chip(null, _Time.month, tr('ماه')),
+                  chip(null, _Time.year, tr('سال')),
+                ]),
+              ]),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _chip({required Key key, required String label, required int count, required bool selected, required VoidCallback onTap}) {
+    final p = context.pal;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 6),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: key,
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              color: selected ? p.accent.withValues(alpha: p.dark ? .22 : .16) : p.card,
+              border: Border.all(color: selected ? p.accent.withValues(alpha: .6) : p.line),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      color: selected ? p.accent : p.text)),
+              const SizedBox(width: 5),
+              Text(fa(count),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: selected ? p.accent : p.muted)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _selectionBar() => Container(
+        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(color: context.pal.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: context.pal.line)),
+        child: Row(children: [
+          IconButton(onPressed: () => setState(_sel.clear), icon: const Icon(Icons.close_rounded)),
+          Text(tr('{n} انتخاب شده', {'n': fa(_sel.length)}), style: const TextStyle(fontWeight: FontWeight.w700)),
+          const Spacer(),
+          IconButton(
+              tooltip: tr('انتخاب همه'),
+              onPressed: () => setState(() => _sel.addAll(s.manager.tasks.where(_match).map((t) => t.id))),
+              icon: const Icon(Icons.select_all_rounded)),
+          IconButton(
+              tooltip: tr('ادامه'),
+              onPressed: () {
+                for (final id in _sel) {
+                  s.manager.resume(id, now: false);
+                }
+                setState(_sel.clear);
+              },
+              icon: const Icon(Icons.play_arrow_rounded, color: Neon.green)),
+          IconButton(
+              tooltip: tr('توقف'),
+              onPressed: () {
+                for (final id in _sel) {
+                  s.manager.pause(id);
+                }
+                setState(_sel.clear);
+              },
+              icon: const Icon(Icons.pause_rounded, color: Neon.orange)),
+          IconButton(
+              tooltip: tr('حذف'),
+              onPressed: () async {
+                final withFile = await confirmDelete(context, _sel.length);
+                if (withFile == null) return;
+                for (final id in _sel.toList()) {
+                  await s.manager.remove(id, deleteFile: withFile);
+                }
+                setState(_sel.clear);
+              },
+              icon: const Icon(Icons.delete_outline_rounded, color: Neon.red)),
+        ]),
+      );
+
+  /// Shown when downloads exist but the category / time filters hide them all.
+  Widget _noMatch() => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(30),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const NeonTile(Icons.filter_alt_off_rounded, Neon.cyan, size: 64),
+            const SizedBox(height: 14),
+            Text(tr('دانلودی با این فیلترها پیدا نشد'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: context.pal.text)),
+            const SizedBox(height: 8),
+            TextButton(
+              key: const ValueKey('clear-filters'),
+              onPressed: () => setState(() {
+                _cat = _Cat.all;
+                _time = _Time.all;
+                _query = '';
+                _searchCtrl.clear();
+                _searching = false;
+              }),
+              child: Text(tr('پاک کردن فیلترها')),
+            ),
+          ]),
+        ),
+      );
+
+  Widget _empty() => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(30),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const NeonTile(Icons.cloud_download_rounded, Neon.cyan, size: 76),
+            const SizedBox(height: 18),
+            Text(tr('هنوز دانلودی نداری'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: context.pal.text)),
+            const SizedBox(height: 6),
+            Text(tr('روی + بزن یا لینکی را کپی کن تا خودکار شناسایی شود.'),
+                textAlign: TextAlign.center, style: TextStyle(color: context.pal.muted)),
+          ]),
+        ),
+      );
+}
+
+/// Returns null = cancel, false = remove from list only, true = also delete the file.
+Future<bool?> confirmDelete(BuildContext context, int n) {
+  var withFile = false;
+  return showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => AlertDialog(
+        title: Text(n == 1 ? tr('حذف دانلود') : tr('حذف {n} دانلود', {'n': fa(n)})),
+        content: CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          value: withFile,
+          onChanged: (v) => set(() => withFile = v!),
+          title: Text(tr('فایل هم از حافظه پاک شود')),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('لغو'))),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Neon.red),
+              onPressed: () => Navigator.pop(c, withFile),
+              child: Text(tr('حذف'))),
+        ],
+      ),
+    ),
+  );
+}
+
+IconData iconForTask(DownloadTask t) {
+  if (t.kind == TaskKind.torrent) return Icons.share_rounded;
+  if (t.kind == TaskKind.hls) return Icons.live_tv_rounded;
+  if (t.kind == TaskKind.ftp) return Icons.cloud_download_rounded;
+  return switch (classify(t.fileName)) {
+    LinkType.video => Icons.movie_rounded,
+    LinkType.audio => Icons.music_note_rounded,
+    LinkType.document => Icons.description_rounded,
+    LinkType.archive => Icons.folder_zip_rounded,
+    LinkType.image => Icons.image_rounded,
+    LinkType.app => Icons.android_rounded,
+    _ => Icons.insert_drive_file_rounded,
+  };
+}
+
+Color colorForTask(DownloadTask t) => switch (t.status) {
+      TaskStatus.completed => t.hashOk == false ? Neon.red : Neon.green,
+      TaskStatus.failed => Neon.red,
+      TaskStatus.paused => Neon.orange,
+      TaskStatus.scheduled || TaskStatus.waiting => Neon.purple,
+      TaskStatus.queued => Neon.muted,
+      _ => Neon.cyan,
+    };
+
+String statusFa(DownloadTask t, {bool networkBlocked = false}) => switch (t.status) {
+      TaskStatus.queued => tr('در صف'),
+      TaskStatus.downloading => tr('در حال دانلود'),
+      TaskStatus.paused => tr('متوقف'),
+      TaskStatus.completed => tr('کامل شد'),
+      TaskStatus.failed => tr('ناموفق'),
+      TaskStatus.scheduled => t.scheduledAt != null ? tr('زمان‌بندی: {date}', {'date': jalaliStr(t.scheduledAt!)}) : tr('زمان‌بندی‌شده'),
+      TaskStatus.waiting => networkBlocked ? tr('منتظر شبکه‌ی مجاز') : tr('منتظر بازه‌ی زمانی'),
+      TaskStatus.merging => tr('ادغام قطعات…'),
+      TaskStatus.verifying => tr('بررسی صحت…'),
+    };
+
+class TaskCard extends StatelessWidget {
+  final DownloadTask task;
+  final Services services;
+  final bool selected, selecting;
+  final VoidCallback onTap, onLongPress;
+  const TaskCard(
+      {super.key,
+      required this.task,
+      required this.services,
+      required this.selected,
+      required this.selecting,
+      required this.onTap,
+      required this.onLongPress});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = task;
+    final p = context.pal;
+    final c0 = colorForTask(t);
+    // Neon cyan is the "active" colour; follow the theme accent (contrast on light themes).
+    final c = c0 == Neon.cyan ? p.accent : (c0 == Neon.muted ? p.muted : c0);
+    final m = services.manager;
+    final sizeLine = t.totalBytes > 0 ? '${sz(t.downloadedBytes)} / ${sz(t.totalBytes)}' : sz(t.downloadedBytes);
+    final extra = <String>[
+      if (t.kind == TaskKind.hls && t.hlsTotal > 0) tr('قطعه {a}/{b}', {'a': t.hlsDone, 'b': t.hlsTotal}),
+      if (t.status == TaskStatus.downloading && t.speed > 0) sp(t.speed),
+      if (t.status == TaskStatus.downloading && t.eta >= 0) du(t.eta),
+      if (t.kind == TaskKind.torrent && m.torrentRunner(t.id) != null) tr('{n} peer', {'n': m.torrentRunner(t.id)!.peers}),
+    ];
+    final br = BorderRadius.circular(p.radius);
+    return Glass(
+      radius: br,
+      selected: selected,
+      blur: 14,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+        borderRadius: br,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
+          child: Row(children: [
+            selecting
+                ? SizedBox(width: 46, child: Icon(selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: selected ? Neon.cyan : p.muted))
+                : NeonTile(iconForTask(t), c, size: 46),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t.fileName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: p.text)),
+                const SizedBox(height: 7),
+                NeonBar(t.progress,
+                    color: c, indeterminate: t.status == TaskStatus.downloading && t.totalBytes <= 0 || t.status == TaskStatus.merging),
+                const SizedBox(height: 6),
+                Text('${fa(sizeLine)}${extra.isEmpty ? '' : '  ·  ${fa(extra.join('  ·  '))}'}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: p.muted)),
+                const SizedBox(height: 2),
+                Row(children: [
+                  Flexible(
+                      child: Text(statusFa(t, networkBlocked: services.manager.networkBlocked),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c, fontWeight: FontWeight.w600))),
+                  if (t.totalBytes > 0 && t.status != TaskStatus.completed)
+                    Text('  ${fa((t.progress * 100).toStringAsFixed(0))}$pct', style: TextStyle(fontSize: 12, color: c)),
+                  if (t.hashOk == true) const Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.verified_rounded, size: 15, color: Neon.green)),
+                  if (t.error != null && t.status != TaskStatus.downloading)
+                    Expanded(
+                        child: Text('  ${t.error}',
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: p.muted))),
+                ]),
+              ]),
+            ),
+            if (!selecting) _action(context),
+          ]),
+        ),
+      ),
+      ),
+    );
+  }
+
+  Widget _action(BuildContext context) {
+    final t = task;
+    final m = services.manager;
+    switch (t.status) {
+      case TaskStatus.downloading:
+      case TaskStatus.queued:
+      case TaskStatus.waiting:
+      case TaskStatus.scheduled:
+        return IconButton(onPressed: () => m.pause(t.id), icon: const Icon(Icons.pause_rounded, color: Neon.orange));
+      case TaskStatus.paused:
+        return IconButton(onPressed: () => m.resume(t.id), icon: const Icon(Icons.play_arrow_rounded, color: Neon.green));
+      case TaskStatus.failed:
+        return IconButton(onPressed: () => m.retry(t.id), icon: const Icon(Icons.refresh_rounded, color: Neon.cyan));
+      case TaskStatus.completed:
+        return IconButton(
+            onPressed: () {
+              final path = t.kind == TaskKind.torrent ? '${t.saveDir}/${t.fileName}' : t.filePath;
+              if (File(path).existsSync()) {
+                OpenFilex.open(path);
+              } else {
+                showTaskSheet(context, services, t);
+              }
+            },
+            icon: const Icon(Icons.open_in_new_rounded, color: Neon.green));
+      default:
+        return const SizedBox(width: 48, child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))));
+    }
+  }
+}

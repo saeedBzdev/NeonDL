@@ -1,0 +1,384 @@
+بازه‌ی زمانی فعال: {a} تا {b}
+Download window active: {a} to {b}
+نافذة التنزيل نشطة: من {a} إلى {b}
+下载时段生效：{a} 至 {b}
+
+خارج از بازه‌ی زمانی — شروع {a}
+Outside download window — starts at {a}
+خارج نافذة التنزيل — يبدأ عند {a}
+不在下载时段内 — {a} 开始
+
+{q} در صف · حداکثر {c} همزمان
+{q} queued · up to {c} at once
+{q} في الانتظار · حتى {c} في آن واحد
+{q} 个排队 · 最多同时 {c} 个
+
+{n} انتخاب شده
+{n} selected
+تم تحديد {n}
+已选择 {n} 项
+
+انتخاب همه
+Select all
+تحديد الكل
+全选
+
+حذف
+Delete
+حذف
+删除
+
+هنوز دانلودی نداری
+No downloads yet
+لا توجد تنزيلات بعد
+还没有下载任务
+
+روی + بزن یا لینکی را کپی کن تا خودکار شناسایی شود.
+Tap + or copy a link and it will be detected automatically.
+اضغط + أو انسخ رابطًا ليُكتشف تلقائيًا.
+点按 + 或复制链接，系统会自动识别。
+
+حذف دانلود
+Delete download
+حذف التنزيل
+删除下载
+
+حذف {n} دانلود
+Delete {n} downloads
+حذف {n} تنزيلات
+删除 {n} 个下载
+
+فایل هم از حافظه پاک شود
+Also delete the file from storage
+احذف الملف من التخزين أيضًا
+同时从存储中删除文件
+
+در حال دانلود
+Downloading
+جارٍ التنزيل
+下载中
+
+کامل شد
+Completed
+اكتمل
+已完成
+
+زمان‌بندی: {date}
+Scheduled: {date}
+مجدول: {date}
+已定时：{date}
+
+زمان‌بندی‌شده
+Scheduled
+مجدول
+已定时
+
+منتظر بازه‌ی زمانی
+Waiting for window
+بانتظار نافذة التنزيل
+等待时段
+
+قطعه {a}/{b}
+Segment {a}/{b}
+المقطع {a}/{b}
+分片 {a}/{b}
+
+{n} دانلود شروع شد
+{n} downloads started
+بدأ {n} تنزيلات
+已开始 {n} 个下载
+
+{n} دانلود به صف اضافه شد
+{n} downloads queued
+أُضيف {n} تنزيلات إلى قائمة الانتظار
+已将 {n} 个下载加入队列
+
+آدرس صفحه
+Page address
+عنوان الصفحة
+页面地址
+
+آدرس یک صفحه را بده تا همه‌ی لینک‌های قابل‌دانلود (ویدیو، صوت، سند، آرشیو…) پیدا شوند.
+Enter a page address to find all downloadable links (video, audio, documents, archives…).
+أدخل عنوان صفحة للعثور على كل الروابط القابلة للتنزيل (فيديو، صوت، مستندات، أرشيفات…).
+输入网页地址，即可找到其中所有可下载链接（视频、音频、文档、压缩包…）。
+
+افزودن به صف
+Add to queue
+إضافة إلى قائمة الانتظار
+加入队列
+
+دانلود
+Download
+تنزيل
+下载
+
+شروع یک دانلود ساده
+Start a simple download
+بدء تنزيل بسيط
+开始一个简单下载
+
+روی دکمه‌ی + وسط نوار پایین صفحه بزن، لینک را در فیلد URL وارد کن، در صورت نیاز تعداد رشته و محل ذخیره را تغییر بده و روی «Start» بزن. اگر فقط بخواهی به صف اضافه شود، «Queue» را بزن.
+Tap the + button in the middle of the bottom dock, paste the link into the URL field, change the thread count and save folder if needed, and tap “Start”. To only add it to the queue, tap “Queue”.
+اضغط زر + في منتصف الشريط السفلي، والصق الرابط في حقل URL، وغيّر عدد الخيوط ومجلد الحفظ إن لزم، ثم اضغط «ابدأ». لإضافته إلى قائمة الانتظار فقط اضغط «إلى القائمة».
+点按底部浮动栏中间的 + 按钮，将链接粘贴到 URL 输入框，按需修改线程数和保存位置，然后点按“开始”。如只想加入队列，点按“加入队列”。
+
+چسباندن سریع از کلیپ‌بورد
+Quick paste from clipboard
+لصق سريع من الحافظة
+从剪贴板快速粘贴
+
+وقتی لینکی را کپی می‌کنی و به اپ برمی‌گردی، یک پیشنهاد دانلود ظاهر می‌شود. با یک ضربه می‌توانی همان‌جا دانلود را شروع کنی یا به صف اضافه کنی.
+When you copy a link and come back to the app, a download suggestion appears. With one tap you can start it right away or add it to the queue.
+عندما تنسخ رابطًا وتعود إلى التطبيق يظهر اقتراح تنزيل. بضغطة واحدة يمكنك بدء التنزيل فورًا أو إضافته إلى قائمة الانتظار.
+复制链接后回到应用，会出现下载提示。点一下即可立即开始下载或加入队列。
+
+دانلود ویدیوی استریم (HLS)
+Download streaming video (HLS)
+تنزيل فيديو البث (HLS)
+下载流媒体视频 (HLS)
+
+اگر لینک شامل m3u8. باشد، حالت HLS به‌طور خودکار انتخاب می‌شود. کافی است Start را بزنی؛ بقیه‌ی کار به‌صورت خودکار انجام می‌شود و یک فایل واحد قابل پخش به دست می‌آید.
+If the link contains .m3u8, HLS mode is selected automatically. Just tap Start; everything else happens automatically and you get a single playable file.
+إذا كان الرابط يحتوي على ‎.m3u8 يُختار وضع HLS تلقائيًا. اضغط «ابدأ» فقط؛ وسيتم الباقي تلقائيًا لتحصل على ملف واحد قابل للتشغيل.
+如果链接包含 .m3u8，会自动选择 HLS 模式。只需点按“开始”，其余步骤自动完成，最终得到一个可播放的文件。
+
+استفاده از استخراج‌کننده لینک
+Using the link extractor
+استخدام مستخرج الروابط
+使用链接提取器
+
+روی آیکن استخراج لینک در نوار بالای صفحه (یا «استخراج لینک» در منوی کناری) بزن، آدرس صفحه را وارد کن و روی «Scrape Links» بزن. از لیست نتایج، لینک‌های دلخواه را انتخاب و دانلود یا به صف اضافه کن.
+Tap the link-extractor icon in the top bar (or “Link extractor” in the side menu), enter the page address and run the scan. Pick the links you want from the results and download them or add them to the queue.
+اضغط أيقونة استخراج الروابط في الشريط العلوي (أو «استخراج الروابط» في القائمة الجانبية)، وأدخل عنوان الصفحة وابدأ الفحص. اختر الروابط التي تريدها من النتائج ونزّلها أو أضفها إلى قائمة الانتظار.
+点按顶部栏中的链接提取图标（或侧边菜单中的“链接提取”），输入页面地址并开始扫描。从结果中选择需要的链接，下载或加入队列。
+
+استفاده از مرورگر داخلی
+Using the built-in browser
+استخدام المتصفح المدمج
+使用内置浏览器
+
+از منوی کناری وارد بخش «Browser» شو. هر سایتی را باز کن؛ وقتی فایلی قابل‌دانلود تشخیص داده شود، نشانه‌ای (badge) ظاهر می‌شود. روی آن بزن تا لیست فایل‌های پیداشده را ببینی و دانلود کنی.
+Open “Browser” from the side menu and visit any site. When a downloadable file is detected a badge appears; tap it to see the files found and download them.
+افتح «المتصفح» من القائمة الجانبية وزر أي موقع. عند اكتشاف ملف قابل للتنزيل تظهر شارة؛ اضغطها لعرض الملفات التي عُثر عليها وتنزيلها.
+从侧边菜单打开“浏览器”并访问任意网站。检测到可下载文件时会出现徽标，点按即可查看找到的文件并下载。
+
+زمان‌بندی دانلودها
+Scheduling downloads
+جدولة التنزيلات
+定时下载
+
+هنگام افزودن دانلود، بخش Schedule را باز کن و تاریخ/ساعت شروع را تعیین کن، یا در Settings یک بازه‌ی زمانی پیش‌فرض برای همه‌ی دانلودها تنظیم کن.
+When adding a download, open the schedule option and set a start date/time, or set a default download window for all downloads in Settings.
+عند إضافة تنزيل افتح خيار الجدولة وحدد تاريخ/وقت البدء، أو اضبط نافذة تنزيل افتراضية لكل التنزيلات من الإعدادات.
+添加下载时打开定时选项并设置开始日期/时间，或在设置中为所有下载设置默认下载时段。
+
+استفاده از پروکسی و هدرهای سفارشی
+Using proxies and custom headers
+استخدام الوكيل والترويسات المخصصة
+使用代理和自定义请求头
+
+در بخش «Advanced Options» پنجره‌ی افزودن دانلود، پروکسی، کوکی، هدر و User-Agent دلخواه را وارد کن. این تنظیمات فقط روی همان دانلود اعمال می‌شود.
+In “Advanced options” of the add-download sheet, enter a proxy, cookies, headers and User-Agent. These settings apply only to that download.
+في «خيارات متقدمة» ضمن نافذة إضافة التنزيل، أدخل الوكيل والكوكيز والترويسات وUser-Agent. تُطبَّق هذه الإعدادات على ذلك التنزيل فقط.
+在新建下载面板的“高级选项”中填写代理、Cookie、请求头和 User-Agent。这些设置仅对该下载生效。
+
+افزودن تورنت یا مگنت
+Adding a torrent or magnet
+إضافة تورنت أو رابط مغناطيس
+添加种子或磁力链接
+
+از منوی کناری وارد بخش «Torrent» شو. فایل torrent. را انتخاب کن یا لینک مگنت را بچسبان، فایل‌های دلخواه را تیک بزن و دانلود را شروع کن.
+Open “Torrent” from the side menu. Choose a .torrent file or paste a magnet link, tick the files you want and start the download.
+افتح «تورنت» من القائمة الجانبية. اختر ملف ‎.torrent أو الصق رابط مغناطيس، وحدد الملفات التي تريدها وابدأ التنزيل.
+从侧边菜单打开“种子”。选择 .torrent 文件或粘贴磁力链接，勾选需要的文件并开始下载。
+
+ارسال لینک از کامپیوتر
+Sending links from a computer
+إرسال الروابط من الحاسوب
+从电脑发送链接
+
+از منوی کناری وارد «Remote Server» شو و سرور را روشن کن. آدرس نمایش‌داده‌شده را در مرورگر کامپیوتر (در همان وای‌فای گوشی) باز کن و لینک‌ها را مستقیم به گوشی بفرست.
+Open “Remote server” from the side menu and turn it on. Open the address shown in a browser on your computer (on the same Wi-Fi as the phone) and send links straight to the phone.
+افتح «خادم التحكم عن بُعد» من القائمة الجانبية وشغّله. افتح العنوان المعروض في متصفح الحاسوب (على شبكة Wi-Fi نفسها) وأرسل الروابط مباشرة إلى الهاتف.
+从侧边菜单打开“远程服务器”并启用。在电脑浏览器中打开显示的地址（与手机处于同一 Wi-Fi），即可把链接直接发送到手机。
+
+مشاهده آمار و تاریخچه
+Statistics and history
+الإحصاءات والسجل
+统计与历史
+
+بخش «Analytics» در منوی کناری، آمار کلی، نمودار ماهانه، توزیع ساعتی دانلودها و تاریخچه‌ی اخیر را نمایش می‌دهد.
+“Analytics” in the side menu shows overall statistics, a monthly chart, downloads by hour and recent history.
+يعرض قسم «الإحصاءات» في القائمة الجانبية إحصاءات عامة ومخططًا شهريًا وتوزيع التنزيلات حسب الساعة والسجل الأخير.
+侧边菜单中的“统计”显示总体数据、月度图表、按小时分布和最近记录。
+
+تنظیم پیش‌فرض‌های اپ
+App defaults
+الإعدادات الافتراضية للتطبيق
+应用默认设置
+
+از منوی کناری وارد «Settings» شو تا مقادیر پیش‌فرض رشته، پوشه‌ی ذخیره، تعداد دانلود همزمان، پروکسی، سرعت محدود و بازه‌ی زمانی را تنظیم کنی.
+Open “Settings” from the side menu to set the default threads, save folder, concurrent downloads, proxy, speed limit and download window.
+افتح «الإعدادات» من القائمة الجانبية لضبط عدد الخيوط ومجلد الحفظ والتنزيلات المتزامنة والوكيل وحد السرعة ونافذة التنزيل.
+从侧边菜单打开“设置”，可设置默认线程数、保存文件夹、同时下载数、代理、限速和下载时段。
+
+مدیریت دانلودها (حذف، توقف، ادامه)
+Managing downloads (delete, pause, resume)
+إدارة التنزيلات (حذف، إيقاف، استئناف)
+管理下载（删除、暂停、继续）
+
+با نگه‌داشتن انگشت روی یک دانلود، حالت انتخاب چندتایی فعال می‌شود. هر دانلود را می‌توانی متوقف، حذف (با یا بدون فایل) یا دوباره تلاش کنی.
+Long-press a download to enter multi-select mode. You can pause, delete (with or without the file) or retry any download.
+اضغط مطولًا على تنزيل لتفعيل التحديد المتعدد. يمكنك إيقاف أي تنزيل أو حذفه (مع الملف أو بدونه) أو إعادة محاولته.
+长按某个下载进入多选模式。你可以暂停、删除（可选同时删除文件）或重试任意下载。
+
+فیلتر دانلودها با نوار پایین
+Filtering with the bottom dock
+التصفية بالشريط السفلي
+用底部浮动栏筛选
+
+با زبانه‌های نوار شناور پایین صفحه بین «همه»، «در جریان»، «کامل‌شده» و «ناموفق» جابه‌جا شو.
+Use the tabs of the floating bottom dock to switch between “All”, “In progress”, “Completed” and “Failed”.
+استخدم تبويبات الشريط العائم السفلي للتنقل بين «الكل» و«قيد التنفيذ» و«مكتملة» و«فاشلة».
+使用底部浮动栏的标签在“全部”“进行中”“已完成”和“失败”之间切换。
+
+وارد کردن لینک از فایل متنی
+Import links from text file
+استيراد الروابط من ملف نصي
+从文本文件导入链接
+
+در تنظیمات، «وارد کردن لینک از فایل متنی» را بزن و یک فایل txt. انتخاب کن. همه‌ی لینک‌های http، https، ftp و magnet پیدا می‌شوند؛ لینک‌های دلخواه را تیک بزن و «شروع» یا «افزودن به صف» را بزن.
+In Settings, tap “Import links from text file” and choose a .txt file. All http, https, ftp and magnet links are found; tick the ones you want and tap “Start” or “Add to queue”.
+في الإعدادات اضغط «استيراد الروابط من ملف نصي» واختر ملف ‎.txt. سيُعثر على كل روابط http وhttps وftp وmagnet؛ حدد ما تريد ثم اضغط «ابدأ» أو «إضافة إلى قائمة الانتظار».
+在设置中点按“从文本文件导入链接”并选择一个 .txt 文件。系统会找出所有 http、https、ftp 和 magnet 链接；勾选需要的链接，然后点按“开始”或“加入队列”。
+
+کنترل دانلود از نوار اعلان
+Control downloads from notifications
+التحكم بالتنزيلات من الإشعارات
+在通知栏中控制下载
+
+هنگام دانلود فقط یک اعلان در نوار اعلان گوشی هست: برای یک دانلود، نوار پیشرفت، سرعت، درصد و زمان باقی‌مانده با دکمه‌های مکث/ادامه و لغو؛ برای چند دانلود، پیشرفت کلی با «مکث همه» و «ادامه همه». با ضربه روی اعلان پایان دانلود، فایل باز می‌شود.
+While downloading there is just one notification in the shade: for one download it shows the progress bar, speed, percent and time left with Pause/Resume and Cancel; for several it shows overall progress with "Pause all" and "Resume all". Tap a "download complete" notification to open the file.
+أثناء التنزيل يظهر إشعار واحد فقط في شريط الإشعارات: لتنزيل واحد يعرض شريط التقدّم والسرعة والنسبة والوقت المتبقي مع أزرار الإيقاف المؤقت/الاستئناف والإلغاء؛ ولعدة تنزيلات يعرض التقدّم الإجمالي مع «إيقاف الكل مؤقتًا» و«استئناف الكل». اضغط إشعار اكتمال التنزيل لفتح الملف.
+下载时通知栏中只有一条通知：单个下载时显示进度条、速度、百分比和剩余时间，并可暂停/继续或取消；多个下载时显示总体进度，并提供“全部暂停”和“全部继续”。点按“下载完成”通知即可打开文件。
+
+زبان، پوسته و پس‌زمینه
+Language, theme and background
+اللغة والمظهر والخلفية
+语言、主题和背景
+
+در تنظیمات زبان برنامه (فارسی، English، العربية، 简体中文)، پوسته (نئون تیره، Material You، شیشه‌ی مایع) و رنگ پس‌زمینه را انتخاب کن؛ تغییرات فوراً اعمال می‌شوند.
+In Settings choose the app language (فارسی, English, العربية, 简体中文), the theme (Neon Dark, Material You, Liquid Glass) and the background colour; changes apply instantly.
+اختر من الإعدادات لغة التطبيق (فارسی، English، العربية، 简体中文) والمظهر (نيون داكن، Material You، الزجاج السائل) ولون الخلفية؛ تُطبَّق التغييرات فورًا.
+在设置中选择应用语言（فارسی、English、العربية、简体中文）、主题（霓虹暗色、Material You、液态玻璃）和背景颜色；更改即时生效。
+
+دانلود چند-رشته‌ای
+Multi-threaded download
+تنزيل متعدد الخيوط
+多线程下载
+
+فایل به چند بخش تقسیم و همزمان دانلود می‌شود تا سرعت دانلود به‌خصوص روی اینترنت پرسرعت چند برابر شود. تعداد رشته‌ها از تنظیمات قابل تغییر است.
+The file is split into parts that download in parallel, multiplying speed especially on fast connections. The thread count can be changed in Settings.
+يُقسَّم الملف إلى أجزاء تُنزَّل بالتوازي، فتتضاعف السرعة خاصةً على الاتصالات السريعة. يمكن تغيير عدد الخيوط من الإعدادات.
+文件被拆分为多个部分并行下载，尤其在高速网络下可成倍提升速度。线程数可在设置中修改。
+
+دانلود محدوده‌ای (ادامه دانلود)
+Range download (resume)
+التنزيل بالنطاقات (الاستئناف)
+分段下载（断点续传）
+
+فقط بخش‌های ناقص فایل دوباره دانلود می‌شوند. اگر دانلود به هر دلیلی قطع شد، نئون دانلود از همان نقطه ادامه می‌دهد، نه از صفر.
+Only the missing parts are downloaded again. If a download is interrupted for any reason, NeonDL continues from where it stopped, not from zero.
+تُعاد فقط الأجزاء الناقصة. إذا انقطع التنزيل لأي سبب يكمل NeonDL من حيث توقف وليس من البداية.
+只重新下载缺失的部分。下载因故中断时，NeonDL 会从中断处继续，而不是从头开始。
+
+ذخیره خودکار نشست
+Automatic session saving
+حفظ الجلسة تلقائيًا
+自动保存会话
+
+پیشرفت دانلود به‌صورت خودکار ذخیره می‌شود. حتی با بستن اپ یا ریستارت گوشی، دانلودها از همان جا ادامه پیدا می‌کنند.
+Download progress is saved automatically. Even after closing the app or restarting the phone, downloads continue from where they were.
+يُحفظ تقدّم التنزيل تلقائيًا. حتى بعد إغلاق التطبيق أو إعادة تشغيل الهاتف تستكمل التنزيلات من حيث توقفت.
+下载进度会自动保存。即使关闭应用或重启手机，下载也会从原处继续。
+
+صف دانلود هوشمند
+Smart download queue
+قائمة انتظار ذكية
+智能下载队列
+
+چند دانلود را با هم به صف اضافه کن؛ نئون دانلود خودش مدیریت می‌کند که چند مورد همزمان اجرا شوند و بقیه در صف منتظر بمانند.
+Add several downloads to the queue at once; NeonDL decides how many run at the same time and keeps the rest waiting.
+أضف عدة تنزيلات إلى قائمة الانتظار دفعة واحدة؛ يحدد NeonDL عدد ما يعمل في الوقت نفسه ويُبقي الباقي في الانتظار.
+可一次将多个下载加入队列；NeonDL 会决定同时运行几个，其余保持排队。
+
+محدودیت سرعت
+Speed limit
+حد السرعة
+限速
+
+برای اینکه اینترنت بقیه‌ی برنامه‌ها کند نشود، سقف سرعت کل دانلودها را از تنظیمات تعیین کن.
+Set a total speed cap in Settings so other apps don’t slow down.
+حدد سقفًا للسرعة الإجمالية من الإعدادات كي لا تتباطأ التطبيقات الأخرى.
+在设置中设定总速度上限，避免拖慢其他应用的网络。
+
+بافر تطبیقی
+Adaptive buffer
+مخزن مؤقت متكيّف
+自适应缓冲
+
+مصرف حافظه بر اساس سرعت دانلود تنظیم می‌شود؛ بافر کوچک برای اتصال کند و بافر بزرگ برای اتصال سریع — برای روان ماندن گوشی.
+Memory use adapts to the download speed: a small buffer for slow connections and a large one for fast ones — keeping the phone smooth.
+يتكيّف استهلاك الذاكرة مع سرعة التنزيل: مخزن صغير للاتصال البطيء وكبير للسريع — ليبقى الهاتف سلسًا.
+内存占用随下载速度调整：慢速连接用小缓冲，高速连接用大缓冲，让手机保持流畅。
+
+دانلود استریم HLS
+HLS stream download
+تنزيل بث HLS
+HLS 流下载
+
+دانلود ویدیوهای استریمی با فرمت HLS (پلی‌لیست m3u8.). همه‌ی بخش‌های ویدیو دانلود و در یک فایل واحد ادغام می‌شوند تا آفلاین قابل تماشا باشد.
+Download HLS streaming videos (.m3u8 playlists). All video segments are downloaded and merged into a single file you can watch offline.
+نزّل فيديوهات البث بصيغة HLS (قوائم ‎.m3u8). تُنزَّل كل مقاطع الفيديو وتُدمج في ملف واحد للمشاهدة دون اتصال.
+下载 HLS 流媒体视频（.m3u8 播放列表）。所有视频分片会被下载并合并为一个可离线观看的文件。
+
+پشتیبانی از پروکسی
+Proxy support
+دعم الوكيل
+代理支持
+
+دانلودها را از طریق پروکسی HTTP یا SOCKS5 عبور بده. می‌توانی برای هر دانلود پروکسی جدا تعیین کنی یا یک پروکسی پیش‌فرض برای همه.
+Route downloads through an HTTP or SOCKS5 proxy. Set a separate proxy per download or one default proxy for all.
+مرّر التنزيلات عبر وكيل HTTP أو SOCKS5. يمكنك تعيين وكيل لكل تنزيل أو وكيل افتراضي للجميع.
+通过 HTTP 或 SOCKS5 代理下载。可为每个下载单独设置代理，也可为全部设置默认代理。
+
+بررسی صحت فایل (Checksum)
+File integrity check (checksum)
+التحقق من سلامة الملف (Checksum)
+文件完整性校验（校验和）
+
+بعد از پایان دانلود، صحت و سلامت فایل به‌صورت خودکار بررسی می‌شود (MD5، SHA-1، SHA-256، SHA-512) تا مطمئن شوی فایل خراب یا دستکاری‌شده نیست.
+When a download finishes, the file is checked automatically (MD5, SHA-1, SHA-256, SHA-512) so you know it isn’t corrupted or tampered with.
+بعد انتهاء التنزيل يُتحقق من سلامة الملف تلقائيًا (MD5، SHA-1، SHA-256، SHA-512) لتتأكد أنه غير تالف أو معدَّل.
+下载完成后会自动校验文件（MD5、SHA-1、SHA-256、SHA-512），确保文件没有损坏或被篡改。
+
+زمان‌بند دانلود
+Download scheduler
+مُجدول التنزيل
+下载计划
+
+یک بازه‌ی زمانی برای اجرای دانلودها تعیین کن — مثلاً فقط شب‌ها وقتی خواب هستی. خارج از این بازه دانلودها مکث می‌کنند و خودکار ادامه می‌یابند.
+Set a time window for downloads — for example only at night while you sleep. Outside it downloads pause and resume automatically.
+حدد نافذة زمنية للتنزيلات — مثلًا ليلًا فقط أثناء نومك. خارجها تتوقف التنزيلات مؤقتًا وتُستأنف تلقائيًا.
+为下载设定时段——比如只在夜间睡觉时下载。时段之外下载会暂停并自动恢复。
+
+استخراج‌کننده لینک
+Link extractor
+مستخرج الروابط
+链接提取器
+
+همه‌ی لینک‌های قابل‌دانلود یک صفحه‌ی وب را استخراج کن. فقط آدرس صفحه را بده و نئون دانلود فایل‌های مدیا، اسناد و سایر محتوای قابل‌دانلود را پیدا می‌کند.
+Extract every downloadable link on a web page. Just give the page address and NeonDL finds media, documents and other downloadable content.
+استخرج كل الروابط القابلة للتنزيل من صفحة ويب. أعطِ عنوان الصفحة فقط وسيجد NeonDL الوسائط والمستندات وغيرها.
+提取网页上所有可下载链接。只需提供页面地址，NeonDL 就会找出媒体、文档等可下载内容。

@@ -1,0 +1,94 @@
+درباره
+About
+حول التطبيق
+关于
+
+باز کردن لینک ممکن نشد؛ لینک کپی شد
+Couldn't open the link; it was copied instead
+تعذّر فتح الرابط؛ تم نسخه بدلًا من ذلك
+无法打开链接，已改为复制
+
+دانلود چندبخشی HTTP/HTTPS و FTP با قابلیت ادامه
+Multi-segment HTTP/HTTPS and FTP downloads with resume
+تنزيل HTTP/HTTPS وFTP متعدد الأجزاء مع الاستئناف
+多段 HTTP/HTTPS 与 FTP 下载，支持断点续传
+
+دانلود ویدیوی استریم HLS
+HLS streaming video downloads
+تنزيل فيديو البث HLS
+下载 HLS 流媒体视频
+
+تورنت و لینک مگنت
+Torrents and magnet links
+التورنت وروابط المغناطيس
+种子与磁力链接
+
+مرورگر داخلی چندتب با تشخیص فایل
+Built-in multi-tab browser that detects files
+متصفح مدمج متعدد الألسنة يكتشف الملفات
+内置多标签浏览器，可自动识别文件
+
+سرور ریموت برای ارسال لینک از کامپیوتر
+Remote server to send links from your computer
+خادم عن بُعد لإرسال الروابط من الكمبيوتر
+远程服务器：从电脑发送链接
+
+زمان‌بندی، صف و محدودیت سرعت
+Scheduler, queue and speed limit
+الجدولة وقائمة الانتظار وحد السرعة
+定时、队列与限速
+
+استخراج لینک و آرشیو وب
+Link extractor and web archive
+مستخرج الروابط وأرشيف الويب
+链接提取与网页存档
+
+نسخه {v} (بیلد {b})
+Version {v} (build {b})
+الإصدار {v} (البناء {b})
+版本 {v}（构建 {b}）
+
+نئون دانلود یک مدیر دانلود کامل و سریع برای اندروید است: فایل‌ها را چندبخشی و با قابلیت ادامه دانلود می‌کند، ویدیوهای استریم و تورنت را می‌گیرد و با مرورگر داخلی، زمان‌بندی و ارسال لینک از کامپیوتر کار را ساده می‌کند.
+NeonDL is a fast, full-featured download manager for Android: it downloads files in parallel segments with resume, grabs streaming videos and torrents, and makes things easy with a built-in browser, scheduling and sending links from your computer.
+نئون دانلود مدير تنزيلات سريع ومتكامل لأندرويد: ينزّل الملفات على أجزاء متوازية مع إمكانية الاستئناف، ويحفظ فيديوهات البث والتورنت، ويسهّل العمل بمتصفح مدمج وجدولة وإرسال الروابط من الكمبيوتر.
+NeonDL 是一款快速、功能齐全的 Android 下载管理器：多段并行下载并支持断点续传，可下载流媒体视频和种子，并通过内置浏览器、定时下载和从电脑发送链接让一切更简单。
+
+امکانات اصلی
+Key features
+الميزات الرئيسية
+主要功能
+
+سازنده
+Developer
+المطوّر
+开发者
+
+طراحی و توسعه
+Design & development
+التصميم والتطوير
+设计与开发
+
+ارتباط با ما
+Stay in touch
+تواصل معنا
+联系我们
+
+کانال تلگرام
+Telegram channel
+قناة تيليجرام
+Telegram 频道
+
+خبرها و نسخه‌های جدید
+News and new releases
+الأخبار والإصدارات الجديدة
+新闻与新版本
+
+مخزن گیت‌هاب
+GitHub repository
+مستودع GitHub
+GitHub 仓库
+
+کد منبع و گزارش مشکل
+Source code and issue reports
+الشيفرة المصدرية والإبلاغ عن المشكلات
+源代码与问题反馈

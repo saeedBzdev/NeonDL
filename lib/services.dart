@@ -1,0 +1,321 @@
+// App-wide services: download manager, remote server, Android integration
+// (foreground service, permissions, battery optimisation, media scanner).
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import 'core/manager.dart';
+import 'core/remote_server.dart';
+import 'core/store.dart';
+import 'notifications.dart';
+import 'l10n/l10n.dart';
+
+class Services {
+  Services._();
+  static final Services I = Services._();
+
+  final DownloadManager manager = DownloadManager();
+  late final RemoteServer remote = RemoteServer(
+    onLinks: (urls, startNow) => manager.addUrls(urls, startNow: startNow),
+    status: () => [
+      for (final t in manager.tasks.take(50)) {'name': t.fileName, 'status': t.status.name, 'progress': t.progress}
+    ],
+  );
+  String? remoteAddress;
+  static const _ch = MethodChannel('neondl/system');
+  final _shared = StreamController<String>.broadcast();
+  Stream<String> get sharedLinks => _shared.stream;
+  final _open = StreamController<Map<String, String?>>.broadcast();
+
+  /// Taps on download notifications: {'id': task id, 'path': file to open or null}.
+  Stream<Map<String, String?>> get openRequests => _open.stream;
+  DownloadNotifications? notifications;
+
+  /// null = not checked yet; false = notifications disabled in system
+  /// settings (the Downloads page shows a warning then). Updated at
+  /// startup and whenever the app returns to the foreground.
+  final ValueNotifier<bool?> notificationsEnabled = ValueNotifier<bool?>(null);
+
+  /// Asks the native side (channel `neondl/notify`, method `enabled`)
+  /// whether the app may post notifications. No-op off Android.
+  Future<void> refreshNotificationsEnabled() async {
+    final n = notifications;
+    if (n == null) return;
+    notificationsEnabled.value = await n.areEnabled();
+  }
+
+  /// Opens the app's page in Android system Settings (notification toggle).
+  Future<void> openAppSettings() async {
+    if (!isAndroid) return;
+    try {
+      await _ch.invokeMethod('openAppSettings');
+    } catch (_) {}
+  }
+
+  /// Opens the app's notification settings (Android 8+: the per-app
+  /// notification page with channel toggles; older: the app details page).
+  Future<void> openNotificationSettings() async {
+    if (!isAndroid) return;
+    try {
+      await _ch.invokeMethod('openNotificationSettings');
+    } catch (_) {
+      await openAppSettings();
+    }
+  }
+
+  /// Opens [url] in the app that handles it (Telegram for t.me links when
+  /// installed, otherwise the browser) via a plain ACTION_VIEW intent on
+  /// channel `neondl/system`. Returns false if nothing could open it.
+  Future<bool> openUrl(String url) async {
+    if (!isAndroid) return false;
+    try {
+      return await _ch.invokeMethod<bool>('openUrl', {'url': url}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Installed package version as (name, code), or null off Android / on error.
+  Future<(String, int)?> appVersion() async {
+    if (!isAndroid) return null;
+    try {
+      final m = await _ch.invokeMapMethod<String, Object?>('appVersion');
+      final name = m?['name'], code = m?['code'];
+      if (name is String && name.isNotEmpty && code is int) return (name, code);
+    } catch (_) {}
+    return null;
+  }
+
+  bool _fgsRunning = false;
+  bool _fgsBusy = false;
+  bool isAndroid = false;
+  String dataDir = '';
+  String archiveDir = '';
+
+  Future<void> init() async {
+    isAndroid = Platform.isAndroid;
+    final support = await getApplicationSupportDirectory();
+    dataDir = support.path;
+    try {
+      L10n.lang = langFromCode((await Store(dataDir).loadSettings()).language);
+    } catch (_) {}
+    final saveDir = await defaultSaveDir();
+    archiveDir = '$saveDir/Archive';
+    if (isAndroid) {
+      _ch.setMethodCallHandler((call) async {
+        if (call.method == 'shared' && call.arguments is String) _shared.add(call.arguments as String);
+        if (call.method == 'open' && call.arguments is Map) _open.add(Map<String, String?>.from(call.arguments as Map));
+        return null;
+      });
+      FlutterForegroundTask.init(
+        androidNotificationOptions: AndroidNotificationOptions(
+          channelId: 'neondl_downloads',
+          channelName: tr('دانلودها'),
+          channelDescription: 'NeonDL download progress',
+          onlyAlertOnce: true,
+          channelImportance: NotificationChannelImportance.LOW,
+          priority: NotificationPriority.LOW,
+        ),
+        iosNotificationOptions: const IOSNotificationOptions(showNotification: false),
+        foregroundTaskOptions: ForegroundTaskOptions(
+          eventAction: ForegroundTaskEventAction.nothing(),
+          autoRunOnBoot: true,
+          autoRunOnMyPackageReplaced: true,
+          allowWakeLock: true,
+          allowWifiLock: true,
+          stopWithTask: false,
+        ),
+      );
+      manager.onActivity = _onActivity;
+      manager.onFileReady = (p) => _ch.invokeMethod('scanFile', {'path': p}).catchError((_) => null);
+    }
+    // Platform network-type probe for the download network-mode setting
+    // (Wi-Fi only / mobile-data only). Set before manager.init so the first
+    // tick already has it.
+    manager.networkType = networkType;
+    await manager.init(dataDir, defaultSaveDir: saveDir);
+    L10n.lang = langFromCode(manager.settings.language);
+    if (isAndroid) {
+      notifications = DownloadNotifications(manager);
+      await notifications!.start();
+    }
+  }
+
+  /// Notification tap that launched the app (cold start).
+  Future<Map<String, String?>?> takeOpenRequest() async {
+    if (!isAndroid) return null;
+    try {
+      final r = await _ch.invokeMethod<Map>('takeOpen');
+      return r == null ? null : Map<String, String?>.from(r);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// System file picker (SAF ACTION_OPEN_DOCUMENT, text/plain). Returns the
+  /// file's text, or null if the user cancelled. Throws if it can't be read.
+  Future<String?> pickTextFile() async {
+    if (!isAndroid) return null;
+    return _ch.invokeMethod<String>('pickTextFile');
+  }
+
+  /// Default folder: public Download/NeonDL if writable, else app-specific.
+  Future<String> defaultSaveDir() async {
+    if (!Platform.isAndroid) return '${(await getApplicationDocumentsDirectory()).path}/NeonDL';
+    try {
+      final pub = await _ch.invokeMethod<String>('publicDownloads');
+      if (pub != null) {
+        final d = Directory('$pub/NeonDL');
+        await d.create(recursive: true);
+        final probe = File('${d.path}/.neondl_probe');
+        await probe.writeAsString('ok');
+        await probe.delete();
+        return d.path;
+      }
+    } catch (_) {}
+    final ext = await getExternalStorageDirectory();
+    final d = Directory('${(ext ?? await getApplicationDocumentsDirectory()).path}/Download');
+    await d.create(recursive: true);
+    return d.path;
+  }
+
+  Future<bool> canWrite(String dir) async {
+    try {
+      final d = Directory(dir);
+      await d.create(recursive: true);
+      final f = File('${d.path}/.neondl_probe');
+      await f.writeAsString('ok');
+      await f.delete();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ------------------------------------------------------------ foreground service
+  /// ONE notification rule (v3): while a download runs, the merged native
+  /// progress notification owns the foreground-service slot, so this method
+  /// must NOT call updateService then (it would overwrite the progress bar
+  /// with the summary text). It only updates the idle summary when nothing
+  /// is downloading, and restores it after the service starts.
+  void _onActivity(int active, int pending, String summary) async {
+    final want = active > 0 || pending > 0;
+    if (_fgsBusy) return;
+    _fgsBusy = true;
+    try {
+      if (want && !_fgsRunning) {
+        final r = await FlutterForegroundTask.startService(
+          serviceId: DownloadNotifications.fgsNotificationId,
+          serviceTypes: [ForegroundServiceTypes.dataSync],
+          notificationTitle: tr('نئون دانلود'),
+          notificationText: DownloadNotifications.summaryText(manager),
+          // Monochrome status-bar icon (manifest meta-data -> @drawable/ic_stat_neondl);
+          // null would use the colourful launcher bitmap, which Android shows as a blob.
+          notificationIcon: const NotificationIcon(metaDataName: 'com.neondl.neondl.notification_icon'),
+        );
+        _fgsRunning = r is ServiceRequestSuccess || await FlutterForegroundTask.isRunningService;
+        // startService just (re)posted the idle summary into the merged
+        // slot; re-post the progress bar on top of it when downloads run.
+        if (_fgsRunning && active > 0) notifications?.pokeMerged();
+      } else if (want && _fgsRunning) {
+        if (active == 0) {
+          await FlutterForegroundTask.updateService(
+              notificationTitle: tr('نئون دانلود'), notificationText: DownloadNotifications.summaryText(manager));
+        }
+      } else if (!want && _fgsRunning) {
+        await FlutterForegroundTask.stopService();
+        _fgsRunning = false;
+      }
+    } catch (_) {
+    } finally {
+      _fgsBusy = false;
+    }
+  }
+
+  // ------------------------------------------------------------ permissions
+  Future<void> requestStartupPermissions() async {
+    if (!isAndroid) return;
+    try {
+      final np = await FlutterForegroundTask.checkNotificationPermission();
+      if (np != NotificationPermission.granted) await FlutterForegroundTask.requestNotificationPermission();
+    } catch (_) {}
+    try {
+      final sdk = await _ch.invokeMethod<int>('sdkInt') ?? 30;
+      if (sdk <= 29) await Permission.storage.request();
+    } catch (_) {}
+  }
+
+  Future<bool> requestAllFilesAccess() async {
+    try {
+      final s = await Permission.manageExternalStorage.request();
+      return s.isGranted;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> isIgnoringBattery() async {
+    try {
+      return await _ch.invokeMethod<bool>('isIgnoringBatteryOptimizations') ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  Future<void> requestIgnoreBattery() async {
+    try {
+      await _ch.invokeMethod('requestIgnoreBatteryOptimizations');
+    } catch (_) {}
+  }
+
+  Future<void> openAutostart() async {
+    try {
+      await _ch.invokeMethod('openAutostart');
+    } catch (_) {}
+  }
+
+  Future<String> manufacturer() async {
+    try {
+      return (await _ch.invokeMethod<String>('manufacturer') ?? '').toLowerCase();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// Active network transport ('wifi' | 'mobile' | 'ethernet' | 'vpn' |
+  /// 'other' | 'none'), or null when unknown / not on Android. Used by the
+  /// download manager's network-mode setting.
+  Future<String?> networkType() async {
+    if (!isAndroid) return null;
+    try {
+      return await _ch.invokeMethod<String>('networkType');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> takeSharedLink() async {
+    if (!isAndroid) return null;
+    try {
+      return await _ch.invokeMethod<String>('takeShared');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ------------------------------------------------------------ remote server
+  Future<String> startRemote() async {
+    remoteAddress = await remote.start();
+    return remoteAddress!;
+  }
+
+  Future<void> stopRemote() async {
+    await remote.stop();
+    remoteAddress = null;
+  }
+}
