@@ -1,0 +1,16 @@
+NeonDL is a fast, full-featured download manager for Android. It downloads files in parallel segments with resume, grabs streaming videos and torrents, and makes things easy with a built-in browser, scheduling and sending links from your computer.
+
+Features:
+- Multi-segment downloads over HTTP/HTTPS and FTP with resume, Basic auth and FTP login
+- HLS stream downloads (m3u8)
+- Torrent and magnet links with per-file selection
+- Built-in multi-tab browser that detects downloadable files
+- Link extractor and web archive (save pages)
+- Import links from a text file; share links into NeonDL from other apps
+- Smart download: part count chosen from file size
+- Scheduler, download queue and speed limit
+- Remote server: send links from your computer to your phone
+- HTTP/SOCKS5 proxy, User-Agent presets, checksum verification, duplicate detection
+- Themes: Neon Dark, Material You and Liquid Glass
+- 4 languages: Persian, English, Arabic, Simplified Chinese
+- No ads, no trackers, no analytics
