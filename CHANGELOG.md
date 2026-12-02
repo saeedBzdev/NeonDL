@@ -1,0 +1,78 @@
+# Changelog
+
+All notable changes to NeonDL (نئون دانلود). Versions follow `versionName (versionCode)`.
+
+## [1.5.1] (7) — 2026-12-01
+
+### Added
+- **About page** (درباره / About / حول التطبيق / 关于) at the bottom of the drawer: app card with version,
+  developer (Saeed Bz), Telegram channel [@neondownloadupdate](https://t.me/neondownloadupdate), GitHub repository
+  link and key-features list. Tap a link to open it (Telegram opens in the app when installed), long-press or the copy
+  button to copy it.
+- The version shown is read from the installed package (falls back to built-in constants).
+- Telegram and GitHub brand icons drawn natively (no new dependencies).
+- 18 new strings in fa/en/ar/zh; 13 new tests (117 total).
+
+## [1.5.0] (6) — 2026-12-01
+
+### Added
+- New launcher icon: glass download arrow on a dark rounded tile.
+- **Adaptive icon** for Android 8+ (no more white plate on Pixel/MIUI/One UI) with a **monochrome** layer for
+  Android 13 themed icons; round legacy icons for API 25 launchers.
+- Drawer header shows the new icon on a theme-adaptive card (all styles, light/dark).
+
+### Fixed
+- Status-bar notification icon is now a proper monochrome glyph (was a white blob).
+- Drawer and app-bar titles ellipsize instead of overflowing on narrow screens / large text.
+- Smaller drawer icon asset (217 KB → 37 KB).
+
+## [1.4.0] (5) — 2026-11-30
+
+### Added
+- **Filter panel** (category + time, with counts) opened from the app bar, plus an active-filter strip.
+- **Live search** in downloads.
+- **One unified notification** while downloading: single download → its own bar with Pause/Cancel; several →
+  aggregate progress with **Pause all / Resume all**.
+- Shared plain text without a link opens the add sheet with the text as the link.
+
+### Fixed
+- Throttled notification updates no longer drop the final state; leftover rows are cleaned up.
+- "Notifications are off" banner also checks the downloads channel.
+- Shared `host:port/path` links get `https://` correctly; shared text capped at 2048 chars.
+- Empty search result shows "No downloads match these filters" with a working "Clear filters".
+
+## [1.3.0] (4) — 2026-11-30
+
+### Added
+- Category filter (All, Others, Archives, Programs, Video, Music, Images, Documents, Torrents).
+- Time filter (Today, Yesterday, Week, Month, Year).
+- "Notifications are off" banner with a shortcut to the app's notification settings.
+
+### Fixed
+- Selection only acts on visible (filtered) downloads.
+- "Yesterday" is calendar-based (DST-safe); legacy downloads without a creation date handled.
+
+## [1.2.0] (3) — not released as an APK
+
+- **FTP downloads** (PASV/EPSV, resume, login), **Basic auth**, **network mode** (Wi‑Fi only / Wi‑Fi + mobile),
+  automatic http→https upgrade with fallback, **multi-tab browser**.
+- 16 robustness fixes (FTP resume/NAT/errors, CRLF-injection guard, tab disposal, translations).
+
+## [1.1.0] (2) — 2026-11-29
+
+### Added
+- **4 languages**: فارسی (default), English, العربية, 简体中文 — RTL/LTR, localized digits, Jalali dates for Persian.
+- **Notifications** per download (progress, speed, ETA, Pause/Resume/Cancel), completion (tap to open) and failure (Retry).
+- **User-Agent presets** (Chrome, Safari, Firefox, Edge, Opera, Samsung Internet, custom).
+- **Themes**: Neon Dark, Material You (dynamic colour), Liquid Glass; 18 backgrounds incl. AMOLED and gradients.
+- New home with a floating glass dock (All · In progress · + · Completed · Failed).
+- **Import links from a text file**.
+
+## [1.0.0] (1) — 2026-11-29
+
+First release.
+- Multi-segment HTTP/HTTPS downloads with resume, queue, speed limit and scheduler.
+- HLS (m3u8) stream downloads and torrent/magnet support (experimental, pure Dart).
+- Built-in browser with file detection, link extractor and web archive.
+- Remote server to send links from a computer, analytics, HTTP/SOCKS5 proxy, checksum and duplicate detection.
+- Neon dark UI in Persian.
