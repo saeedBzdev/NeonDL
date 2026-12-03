@@ -306,6 +306,14 @@ class AppSettings {
   bool smartParts;
   // Which network downloads may run on (any = no restriction).
   NetworkMode networkMode;
+  // Notification settings (v1.6.0+notifications): completion sound on/off,
+  // a user-picked sound file (SAF content:// URI; '' = default sound),
+  // its display name, vibration on/off, and lock-screen visibility.
+  bool notifSound;
+  String notifSoundUri;
+  String notifSoundName;
+  bool notifVibrate;
+  bool notifLockScreen;
 
   AppSettings({
     this.defaultThreads = 8,
@@ -325,6 +333,11 @@ class AppSettings {
     this.askedBattery = false,
     this.smartParts = true,
     this.networkMode = NetworkMode.any,
+    this.notifSound = true,
+    this.notifSoundUri = '',
+    this.notifSoundName = '',
+    this.notifVibrate = false,
+    this.notifLockScreen = true,
   });
 
   Map<String, dynamic> toJson() => {
@@ -344,6 +357,11 @@ class AppSettings {
         'askedBattery': askedBattery,
         'smart': smartParts,
         'netMode': networkMode.name,
+        'notifSound': notifSound,
+        'notifSoundUri': notifSoundUri,
+        'notifSoundName': notifSoundName,
+        'notifVibrate': notifVibrate,
+        'notifLock': notifLockScreen,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -367,6 +385,11 @@ class AppSettings {
         askedBattery: j['askedBattery'] ?? false,
         smartParts: j['smart'] ?? true,
         networkMode: NetworkMode.values.firstWhere((m) => m.name == j['netMode'], orElse: () => NetworkMode.any),
+        notifSound: j['notifSound'] ?? true,
+        notifSoundUri: j['notifSoundUri'] ?? '',
+        notifSoundName: j['notifSoundName'] ?? '',
+        notifVibrate: j['notifVibrate'] ?? false,
+        notifLockScreen: j['notifLock'] ?? true,
       );
 }
 

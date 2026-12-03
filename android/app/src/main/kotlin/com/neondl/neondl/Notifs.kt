@@ -8,7 +8,13 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.Icon
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
+import androidx.core.content.FileProvider
+import java.io.File
+import kotlin.math.abs
 
 /**
  * Download notifications in the notification shade. Texts come already
@@ -38,6 +44,22 @@ object Notifs {
     const val OPEN_TASK = "com.neondl.neondl.OPEN_TASK"
     private const val ACCENT = 0xFF22D3EE.toInt()
 
+    /** Lock-screen visibility of download notifications (Settings →
+     * اعلان‌ها). true = show details (VISIBILITY_PUBLIC), false = hide them
+     * (VISIBILITY_PRIVATE: the row shows, content hidden). Updated by
+     * [applySettings] and by every `progress` call from Dart. */
+    @Volatile
+    var lockVisible = true
+        private set
+
+    private const val PREFS = "neondl_notif"
+    private const val KEY_DONE_CHANNEL = "done_channel"
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Id of the completion channel currently in use (see [applySettings]).
+     * The default config keeps the legacy [CH_DONE] id. */
+    fun doneChannelId(ctx: Context): String = prefs(ctx).getString(KEY_DONE_CHANNEL, CH_DONE) ?: CH_DONE
+
     private fun nm(ctx: Context) = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
     fun channels(ctx: Context, progressName: String, doneName: String, fgsName: String? = null) {
@@ -56,11 +78,88 @@ object Notifs {
         val p = NotificationChannel(CH_PROGRESS, progressName, NotificationManager.IMPORTANCE_LOW).apply {
             setShowBadge(false); enableVibration(false); setSound(null, null)
         }
-        val d = NotificationChannel(CH_DONE, doneName, NotificationManager.IMPORTANCE_DEFAULT).apply {
-            setShowBadge(true); lightColor = Color.CYAN
-        }
         nm(ctx).createNotificationChannel(p)
-        nm(ctx).createNotificationChannel(d)
+        // The completion channel id depends on the user's notification
+        // settings (see applySettings): only create the legacy id when it
+        // is the one in use, otherwise creating it would un-delete a
+        // channel the user moved away from. applySettings (called from Dart
+        // right after init) creates the right one.
+        if (doneChannelId(ctx) == CH_DONE) {
+            val d = NotificationChannel(CH_DONE, doneName, NotificationManager.IMPORTANCE_DEFAULT).apply {
+                setShowBadge(true); lightColor = Color.CYAN
+            }
+            nm(ctx).createNotificationChannel(d)
+        }
+    }
+
+    /**
+     * Applies the notification settings (Settings → اعلان‌ها) to the
+     * completion channel. Android restores a deleted channel's settings when
+     * it is recreated with the same id, so a changed sound/vibration config
+     * gets a NEW channel id (the previous one is deleted); the default
+     * config keeps the legacy `neondl_done` id, so existing installs see no
+     * churn. Completion AND failure notifications share this channel, so
+     * they inherit the same sound/vibration.
+     */
+    fun applySettings(ctx: Context, sound: Boolean, vibrate: Boolean, soundUri: String?, doneName: String, lockVisible: Boolean) {
+        this.lockVisible = lockVisible
+        if (Build.VERSION.SDK_INT < 26) return
+        val m = nm(ctx)
+        val resolved = if (sound && !soundUri.isNullOrEmpty()) resolveCustomSound(ctx, soundUri) else null
+        val id = when {
+            !sound && !vibrate -> "${CH_DONE}_s0v0"
+            !sound && vibrate -> "${CH_DONE}_s0v1"
+            sound && vibrate && resolved == null -> "${CH_DONE}_s1v1"
+            sound && !vibrate && resolved == null -> CH_DONE
+            resolved != null -> "${CH_DONE}_c${abs(resolved.toString().hashCode())}${if (vibrate) "v1" else "v0"}"
+            else -> CH_DONE
+        }
+        val ch = NotificationChannel(id, doneName, NotificationManager.IMPORTANCE_DEFAULT).apply {
+            setShowBadge(true)
+            lightColor = Color.CYAN
+            enableVibration(vibrate)
+            if (vibrate) vibrationPattern = longArrayOf(0, 300, 200, 300)
+            if (!sound) {
+                setSound(null, null)
+            } else {
+                val uri = resolved ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                setSound(uri, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+            }
+        }
+        m.createNotificationChannel(ch)
+        val prev = doneChannelId(ctx)
+        if (prev != id) {
+            m.deleteNotificationChannel(prev)
+            prefs(ctx).edit().putString(KEY_DONE_CHANNEL, id).apply()
+        }
+    }
+
+    /**
+     * Copies a user-picked audio file (SAF content:// URI from the Settings
+     * picker) into the app's files dir and returns a FileProvider URI the
+     * system notification player can read. Returns null on any failure —
+     * the caller then falls back to the default sound (the stored URI is
+     * kept, so a later apply retries the copy).
+     */
+    private fun resolveCustomSound(ctx: Context, safUri: String): Uri? {
+        return try {
+            val src = Uri.parse(safUri)
+            val mime = ctx.contentResolver.getType(src)
+            val ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
+                ?: src.lastPathSegment?.substringAfterLast('.', "")?.takeIf { it.isNotEmpty() } ?: "mp3"
+            val dir = File(ctx.filesDir, "notif").apply { mkdirs() }
+            dir.listFiles()?.forEach { if (it.name.startsWith("sound.")) it.delete() }
+            val dst = File(dir, "sound.$ext")
+            ctx.contentResolver.openInputStream(src)?.use { input ->
+                dst.outputStream().use { input.copyTo(it) }
+            } ?: return null
+            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", dst)
+            try { ctx.grantUriPermission("com.android.systemui", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            try { ctx.grantUriPermission("android", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            uri
+        } catch (_: Exception) {
+            null
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -97,7 +196,10 @@ object Notifs {
         ctx: Context, id: String, title: String, text: String, percent: Int, indeterminate: Boolean,
         paused: Boolean, pauseLabel: String, resumeLabel: String, cancelLabel: String, sortKey: String,
         merged: Boolean = false, fgsId: Int = 4242, pauseAllLabel: String? = null, resumeAllLabel: String? = null,
+        lockVisible: Boolean? = null,
     ) {
+        if (lockVisible != null) this.lockVisible = lockVisible
+        val vis = if (this.lockVisible) Notification.VISIBILITY_PUBLIC else Notification.VISIBILITY_PRIVATE
         if (merged) {
             val b = builder(ctx, CH_FGS)
                 .setSmallIcon(android.R.drawable.stat_sys_download)
@@ -109,6 +211,7 @@ object Notifs {
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setColor(ACCENT)
+                .setVisibility(vis)
                 .setCategory(Notification.CATEGORY_PROGRESS)
                 .setContentIntent(openApp(ctx, id, null))
             if (pauseAllLabel != null) {
@@ -137,6 +240,7 @@ object Notifs {
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setColor(ACCENT)
+            .setVisibility(vis)
             .setGroup(GROUP)
             .setSortKey(sortKey)
             .setCategory(Notification.CATEGORY_PROGRESS)
@@ -152,12 +256,13 @@ object Notifs {
     /** Completion (tap opens the file) or failure (tap opens the app, with Retry).
      * Standalone (no group): the group summary no longer exists. */
     fun result(ctx: Context, id: String, title: String, text: String, success: Boolean, path: String?, retryLabel: String?) {
-        val b = builder(ctx, CH_DONE)
+        val b = builder(ctx, doneChannelId(ctx))
             .setSmallIcon(if (success) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_notify_error)
             .setContentTitle(title)
             .setContentText(text)
             .setAutoCancel(true)
             .setColor(if (success) 0xFF4ADE80.toInt() else 0xFFF87171.toInt())
+            .setVisibility(if (lockVisible) Notification.VISIBILITY_PUBLIC else Notification.VISIBILITY_PRIVATE)
             .setCategory(if (success) Notification.CATEGORY_STATUS else Notification.CATEGORY_ERROR)
             .setContentIntent(openApp(ctx, id, if (success) path else null))
         if (!success && retryLabel != null) b.addAction(action(ctx, android.R.drawable.ic_popup_sync, retryLabel, "retry", id))

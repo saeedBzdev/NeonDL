@@ -51,7 +51,15 @@ class NeonApp : Application() {
                             merged = call.argument<Boolean>("merged") ?: false,
                             fgsId = call.argument<Int>("fgsId") ?: 4242,
                             pauseAllLabel = call.argument<String>("pauseAll"),
-                            resumeAllLabel = call.argument<String>("resumeAll"))
+                            resumeAllLabel = call.argument<String>("resumeAll"),
+                            lockVisible = call.argument<Boolean>("lockVisible"))
+                        result.success(true)
+                    }
+                    "applyNotifSettings" -> {
+                        Notifs.applySettings(this, call.argument<Boolean>("sound") ?: true,
+                            call.argument<Boolean>("vibrate") ?: false, call.argument<String>("soundUri"),
+                            call.argument<String>("doneName") ?: "Finished downloads",
+                            call.argument<Boolean>("lockVisible") ?: true)
                         result.success(true)
                     }
                     "result" -> {

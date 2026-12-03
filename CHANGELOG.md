@@ -2,6 +2,20 @@
 
 All notable changes to NeonDL (نئون دانلود). Versions follow `versionName (versionCode)`.
 
+## [1.7.0] (9) — 2026-12-03
+
+### Added
+- **Notifications settings** (اعلان‌ها, Settings → Notifications):
+  - **Completion sound** on/off for finished (and failed) downloads.
+  - **Choose notification sound**: pick any audio file as the completion sound; one tap restores the default sound.
+  - **Vibrate on completion** on/off.
+  - **Show download status on the lock screen**: when off, file name and percentage are hidden on the lock screen.
+- Translations for the new settings in English, فارسی, العربية and 简体中文.
+
+### Notes
+- Defaults keep the previous behaviour (sound on, no vibration, details visible on the lock screen).
+- A changed sound/vibration choice uses a new Android notification channel, so it applies immediately.
+
 ## [1.6.0] (8) — 2026-12-02
 
 ### Added

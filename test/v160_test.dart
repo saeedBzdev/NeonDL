@@ -95,6 +95,23 @@ void main() {
       expect(up.defaultThreads, 8);
       expect(AppSettings.fromJson(AppSettings(smartParts: false).toJson()).smartParts, isFalse);
       expect(AppSettings.fromJson(AppSettings(language: 'ar').toJson()).language, 'ar');
+      // Notification settings (v1.6.0+notifications): defaults match the
+      // pre-existing behavior (sound on, no vibration, shown on lock screen).
+      final n = AppSettings();
+      expect(n.notifSound, isTrue);
+      expect(n.notifSoundUri, isEmpty);
+      expect(n.notifVibrate, isFalse);
+      expect(n.notifLockScreen, isTrue);
+      expect(AppSettings.fromJson(AppSettings().toJson()).notifSound, isTrue);
+      expect(AppSettings.fromJson(AppSettings(notifVibrate: true, notifLockScreen: false).toJson()).notifVibrate, isTrue);
+      expect(AppSettings.fromJson(AppSettings(notifVibrate: true, notifLockScreen: false).toJson()).notifLockScreen, isFalse);
+      expect(AppSettings.fromJson(AppSettings(notifSoundUri: 'content://x/song.mp3', notifSoundName: 'song.mp3').toJson()).notifSoundName,
+          'song.mp3');
+      // A settings file without the new keys (upgrade) keeps the old behavior.
+      final upNotif = AppSettings.fromJson({'lang': 'fa'});
+      expect(upNotif.notifSound, isTrue);
+      expect(upNotif.notifVibrate, isFalse);
+      expect(upNotif.notifLockScreen, isTrue);
     });
 
     test('a fresh install reads English before the manager starts', () async {

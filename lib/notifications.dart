@@ -34,6 +34,8 @@ class DownloadNotifications {
   StreamSubscription? _evSub;
   bool _started = false;
   AppLang? _channelLang;
+  /// Lock-screen visibility of download notifications (Settings → اعلان‌ها).
+  bool _lockVisible = true;
 
   /// Task ids currently displayed inside the merged notification (single
   /// active task, or all actives in the aggregate). When the merged slot is
@@ -58,6 +60,9 @@ class DownloadNotifications {
       return null;
     });
     await _initChannels();
+    // Apply the saved notification settings (completion sound / vibration /
+    // lock-screen visibility) on top of the freshly created channels.
+    await applyNotifSettings(manager.settings);
     // Clear anything an older version left behind: the group summary and
     // per-task progress notifications (the merged slot replaces both).
     _call('summary', {'title': '', 'text': '', 'lines': <String>[], 'count': 0});
@@ -87,6 +92,23 @@ class DownloadNotifications {
   Future<void> _initChannels() async {
     _channelLang = L10n.lang;
     await _call('init', {'progress': tr('پیشرفت دانلود'), 'done': tr('دانلودهای تمام‌شده'), 'fgs': tr('دانلودها')});
+  }
+
+  /// Applies the notification settings (Settings → اعلان‌ها) to the native
+  /// completion channel: sound on/off + custom sound, vibration on/off, and
+  /// lock-screen visibility. Called at startup and whenever the settings
+  /// change; the native side creates a new channel when the sound/vibration
+  /// config changed (Android restores a deleted channel's settings when it
+  /// is recreated with the same id, so the config gets a new channel id).
+  Future<void> applyNotifSettings(AppSettings s) async {
+    _lockVisible = s.notifLockScreen;
+    await _call('applyNotifSettings', {
+      'sound': s.notifSound,
+      'vibrate': s.notifVibrate,
+      'soundUri': s.notifSoundUri,
+      'doneName': tr('دانلودهای تمام‌شده'),
+      'lockVisible': s.notifLockScreen,
+    });
   }
 
   Future<void> _call(String m, [Object? args]) async {
@@ -170,6 +192,7 @@ class DownloadNotifications {
   void _sync() {
     if (_channelLang != L10n.lang) {
       _initChannels();
+      applyNotifSettings(manager.settings);
       _shown.updateAll((k, v) => ''); // re-post in the new language
       _mergedSig = '';
     }
@@ -223,6 +246,7 @@ class DownloadNotifications {
         'resume': tr('ادامه'),
         'cancel': tr('لغو'),
         'sort': i.toString().padLeft(5, '0'),
+        'lockVisible': _lockVisible,
       });
     }
     for (final id in _shown.keys.where((k) => !live.contains(k)).toList()) {
@@ -307,6 +331,7 @@ class DownloadNotifications {
       'fgsId': fgsNotificationId,
       'pauseAll': ?pauseAll,
       'resumeAll': ?resumeAll,
+      'lockVisible': _lockVisible,
     });
   }
 

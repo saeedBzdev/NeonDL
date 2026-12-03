@@ -189,6 +189,21 @@ class Services {
     return _ch.invokeMethod<String>('pickTextFile');
   }
 
+  /// System audio picker (SAF ACTION_OPEN_DOCUMENT, audio/*) for the custom
+  /// completion-notification sound (Settings → اعلان‌ها). Returns
+  /// {'uri', 'name'} (the SAF content:// URI + display name), or null if
+  /// the user cancelled. The URI is persisted in settings and copied into
+  /// the app's files dir by the native side when the channel is applied.
+  Future<Map<String, String?>?> pickAudioFile() async {
+    if (!isAndroid) return null;
+    try {
+      final m = await _ch.invokeMapMethod<String, Object?>('pickAudioFile');
+      return m == null ? null : m.map((k, v) => MapEntry(k, v?.toString()));
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Default folder: public Download/NeonDL if writable, else app-specific.
   Future<String> defaultSaveDir() async {
     if (!Platform.isAndroid) return '${(await getApplicationDocumentsDirectory()).path}/NeonDL';

@@ -22,9 +22,11 @@ class MainActivity : FlutterActivity() {
     override fun shouldDestroyEngineWithHost(): Boolean = false
 
     private var pickResult: MethodChannel.Result? = null
+    private var pickAudioResult: MethodChannel.Result? = null
 
     companion object {
         private const val REQ_PICK_TXT = 4711; private const val MAX_TXT = 8 * 1024 * 1024
+        private const val REQ_PICK_AUDIO = 4712
 
         // Shares / notification taps are kept process-wide (not per activity instance) because
         // the Flutter engine outlives every activity. Until Dart has pulled once (takeShared /
@@ -78,6 +80,16 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_PICK_AUDIO) {
+            val r = pickAudioResult ?: return
+            pickAudioResult = null
+            val uri = data?.data
+            if (resultCode != RESULT_OK || uri == null) { r.success(null); return }
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            val name = displayName(uri)
+            r.success(mapOf("uri" to uri.toString(), "name" to name))
+            return
+        }
         if (requestCode != REQ_PICK_TXT) return
         val r = pickResult ?: return
         pickResult = null
@@ -123,6 +135,38 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /** Display name of a SAF document (OpenableColumns.DISPLAY_NAME), or the
+     * last path segment as a fallback. Used for the custom notification
+     * sound picker so Settings can show the chosen file's name. */
+    private fun displayName(uri: android.net.Uri): String {
+        try {
+            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    if (i >= 0) return c.getString(i) ?: ""
+                }
+            }
+        } catch (_: Exception) {}
+        return uri.lastPathSegment ?: ""
+    }
+
+    /** Audio picker for the custom completion-notification sound (Settings →
+     * اعلان‌ها). SAF ACTION_OPEN_DOCUMENT, "audio/ *" (any audio). Returns {'uri', 'name'}
+     * (the SAF content:// URI is persisted in settings; the native side
+     * copies the file when the channel is applied). Null when cancelled. */
+    @Suppress("DEPRECATION")
+    private fun pickAudioFile(result: MethodChannel.Result) {
+        pickAudioResult?.success(null)
+        pickAudioResult = result
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*")
+        try { startActivityForResult(i, REQ_PICK_AUDIO) } catch (e: Exception) {
+            // Fallback for devices without a DocumentsUI handler for OPEN_DOCUMENT
+            try {
+                startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), REQ_PICK_AUDIO)
+            } catch (e2: Exception) { pickAudioResult = null; result.error("picker", "no file picker", null) }
+        }
+    }
+
     private fun extractShared(i: Intent?): String? = when (i?.action) {
         // EXTRA_TEXT may be a CharSequence (e.g. a Spanned from some apps): getStringExtra() is null then.
         Intent.ACTION_SEND -> (i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
@@ -158,6 +202,7 @@ class MainActivity : FlutterActivity() {
                     "openFile" -> result.success(FileOpener.open(this, call.argument<String>("path"),
                         call.argument<String>("mime"), call.argument<String>("title")))
                     "pickTextFile" -> pickTextFile(result)
+                    "pickAudioFile" -> pickAudioFile(result)
                     "networkType" -> result.success(networkType())
                     "manufacturer" -> result.success(Build.MANUFACTURER ?: "")
                     "sdkInt" -> result.success(Build.VERSION.SDK_INT)

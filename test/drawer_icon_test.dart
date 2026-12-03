@@ -59,7 +59,7 @@ void main() {
       testWidgets('drawer tile follows the palette: ${style.name} / $bg', (tester) async {
         await pumpDrawer(tester, lang: 'en', bg: bg, style: style);
         expect(find.byKey(const Key('drawer-app-icon')), findsOneWidget);
-        expect(find.text('NeonDL · v1.6'), findsOneWidget);
+        expect(find.text('NeonDL · v1.7'), findsOneWidget);
         final ctx = tester.element(find.byKey(const Key('drawer-app-icon')));
         final p = ctx.pal;
         final d = tileOf(tester);
@@ -74,14 +74,14 @@ void main() {
   testWidgets('drawer header is mirrored in RTL (fa): icon at the right of the title', (tester) async {
     await pumpDrawer(tester, lang: 'fa', bg: 'navy');
     final icon = tester.getCenter(find.byKey(const Key('drawer-app-icon')));
-    final title = tester.getCenter(find.text('NeonDL · v1.6'));
+    final title = tester.getCenter(find.text('NeonDL · v1.7'));
     expect(icon.dx, greaterThan(title.dx));
   });
 
   testWidgets('drawer header in LTR (en): icon at the left of the title', (tester) async {
     await pumpDrawer(tester, lang: 'en', bg: 'light');
     final icon = tester.getCenter(find.byKey(const Key('drawer-app-icon')));
-    final title = tester.getCenter(find.text('NeonDL · v1.6'));
+    final title = tester.getCenter(find.text('NeonDL · v1.7'));
     expect(icon.dx, lessThan(title.dx));
   });
 

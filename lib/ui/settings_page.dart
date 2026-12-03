@@ -48,6 +48,21 @@ class _SettingsPageState extends State<SettingsPage> {
     if (mounted) setState(() {});
   }
 
+  /// Saves the settings and applies the notification settings (completion
+  /// sound / vibration / lock-screen visibility) to the native channel.
+  Future<void> _saveNotif() async {
+    await _save();
+    await widget.services.notifications?.applyNotifSettings(st);
+  }
+
+  Future<void> _pickSound() async {
+    final r = await widget.services.pickAudioFile();
+    if (r == null || !mounted) return;
+    st.notifSoundUri = r['uri'] ?? '';
+    st.notifSoundName = r['name'] ?? '';
+    _saveNotif();
+  }
+
   Future<void> _pickTime(bool start) async {
     final w = st.window;
     final m = start ? w.startMinute : w.endMinute;
@@ -316,6 +331,67 @@ class _SettingsPageState extends State<SettingsPage> {
             _save();
           },
           title: Text(tr('محاسبه‌ی خودکار SHA-256 پس از دانلود')),
+        ),
+      ]),
+      SectionTitle(tr('اعلان‌ها')),
+      group([
+        SwitchListTile(
+          key: const ValueKey('notif-sound'),
+          contentPadding: EdgeInsets.zero,
+          secondary: const NeonTile(Icons.music_note_rounded, Neon.cyan, size: 36),
+          value: st.notifSound,
+          onChanged: (v) {
+            st.notifSound = v;
+            _saveNotif();
+          },
+          title: Text(tr('صدای پایان دانلود')),
+          subtitle: Text(tr('پخش صدا هنگام تمام شدن دانلود'), style: TextStyle(color: p.muted, fontSize: 12)),
+        ),
+        ListTile(
+          key: const ValueKey('notif-sound-pick'),
+          contentPadding: EdgeInsets.zero,
+          leading: const NeonTile(Icons.library_music_rounded, Neon.purple, size: 36),
+          title: Text(tr('انتخاب صدای اعلان')),
+          subtitle: Text(
+              st.notifSoundUri.isEmpty ? tr('صدای پیش‌فرض') : (st.notifSoundName.isEmpty ? tr('صدای شخصی') : st.notifSoundName),
+              style: TextStyle(color: p.muted, fontSize: 12)),
+          trailing: st.notifSoundUri.isEmpty
+              ? Icon(Icons.chevron_right_rounded, color: p.muted)
+              : IconButton(
+                  icon: const Icon(Icons.restore_rounded),
+                  tooltip: tr('صدای پیش‌فرض'),
+                  onPressed: () {
+                    st.notifSoundUri = '';
+                    st.notifSoundName = '';
+                    _saveNotif();
+                  },
+                ),
+          enabled: st.notifSound,
+          onTap: st.notifSound ? _pickSound : null,
+        ),
+        SwitchListTile(
+          key: const ValueKey('notif-vibrate'),
+          contentPadding: EdgeInsets.zero,
+          secondary: const NeonTile(Icons.vibration_rounded, Neon.orange, size: 36),
+          value: st.notifVibrate,
+          onChanged: (v) {
+            st.notifVibrate = v;
+            _saveNotif();
+          },
+          title: Text(tr('لرزش پایان دانلود')),
+        ),
+        SwitchListTile(
+          key: const ValueKey('notif-lockscreen'),
+          contentPadding: EdgeInsets.zero,
+          secondary: const NeonTile(Icons.lock_rounded, Neon.green, size: 36),
+          value: st.notifLockScreen,
+          onChanged: (v) {
+            st.notifLockScreen = v;
+            _saveNotif();
+          },
+          title: Text(tr('نمایش وضعیت دانلود در صفحه قفل')),
+          subtitle: Text(tr('خاموش باشد، جزئیات دانلود (نام فایل و درصد) در صفحه‌ی قفل پنهان می‌ماند'),
+              style: TextStyle(color: p.muted, fontSize: 12)),
         ),
       ]),
       SectionTitle(tr('زمان‌بند (بازه‌ی مجاز دانلود)')),
