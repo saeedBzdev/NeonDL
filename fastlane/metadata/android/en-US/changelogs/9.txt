@@ -1,0 +1,1 @@
+New Notifications settings: completion sound on/off, choose your own notification sound, vibrate on completion, and hide download details on the lock screen.
