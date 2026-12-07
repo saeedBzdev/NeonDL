@@ -12,6 +12,7 @@ import 'ftp.dart';
 import 'hls.dart';
 import 'models.dart';
 import 'net.dart';
+import 'refresh.dart';
 import 'scheduler.dart';
 import 'segments.dart';
 import 'store.dart';
@@ -291,6 +292,7 @@ class DownloadManager extends Notifier {
     final t = byId(id);
     if (t == null || _runs.containsKey(id) || t.status == TaskStatus.completed) return;
     t.error = null;
+    t.linkExpired = false;
     t.status = TaskStatus.queued;
     if (now && inWindow(settings.window, DateTime.now()) && _networkOk) _start(t);
     _markDirty();
@@ -301,6 +303,7 @@ class DownloadManager extends Notifier {
     final t = byId(id);
     if (t == null) return;
     t.retries = 0;
+    t.linkExpired = false;
     if (t.status == TaskStatus.completed) {
       // re-download from scratch
       t.segments = [];
@@ -357,6 +360,84 @@ class DownloadManager extends Notifier {
       resume(t.id, now: false);
     }
     _onTick();
+  }
+
+  // ---------------------------------------------------------------- refresh link (v1.8)
+  /// Gives the unfinished HTTP(S) download [id] a new URL.
+  ///
+  /// [keepParts] (only valid when [check].canKeep): keeps the segments and the
+  /// partial file, adopts the new link's ETag / Last-Modified (so If-Range
+  /// doesn't restart the file) and resumes from where it stopped.
+  /// Otherwise ("start over with new link") the partial data is dropped and
+  /// the download starts from zero with the new URL.
+  /// [headers] / [cookies] / [userAgent] replace the task's values only when
+  /// given (null = keep). A running download is stopped first.
+  /// Returns false when the task can't take a new link.
+  Future<bool> refreshLink(String id, String newUrl,
+      {required RefreshCheck check,
+      required bool keepParts,
+      Map<String, String>? headers,
+      String? cookies,
+      String? userAgent,
+      bool resumeNow = true}) async {
+    final t = byId(id);
+    if (t == null || !refreshSupported(t)) return false;
+    if (keepParts && !check.canKeep) return false;
+    if (!keepParts && !check.canStartOver) return false;
+    final uri = Uri.tryParse(newUrl.trim());
+    if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) return false;
+    // Stop a running download and wait until its writers closed the file.
+    if (_runs.containsKey(id)) {
+      pause(id);
+      for (var i = 0; i < 100 && _runs.containsKey(id); i++) {
+        await Future.delayed(const Duration(milliseconds: 50));
+      }
+      if (_runs.containsKey(id)) return false;
+    }
+    final auth = splitAuth(uri);
+    t.url = auth.uri.toString();
+    if (auth.user.isNotEmpty) {
+      t.authUser = auth.user;
+      t.authPass = auth.pass;
+    }
+    if (headers != null) t.headers = Map.of(headers);
+    if (cookies != null) t.cookies = cookies;
+    if (userAgent != null) t.userAgent = userAgent;
+    final p = check.probe;
+    if (keepParts) {
+      // Same file, new address: the segments and the .ndl part file stay.
+      t.etag = p?.etag;
+      t.lastModified = p?.lastModified;
+      if (t.segments.isNotEmpty) t.downloadedBytes = doneBytes(t.segments);
+    } else {
+      for (final f in ['${t.filePath}.ndl', '${t.filePath}.merge']) {
+        try {
+          if (File(f).existsSync()) File(f).deleteSync();
+        } catch (_) {}
+      }
+      // Start over: the engine probes the new link and splits it again.
+      t.segments = [];
+      t.parts = 0;
+      t.downloadedBytes = 0;
+      t.totalBytes = -1;
+      t.resumable = true;
+      t.etag = null;
+      t.lastModified = null;
+    }
+    t.linkExpired = false;
+    t.error = null;
+    t.retries = 0;
+    t.scheduledAt = null;
+    t.status = TaskStatus.paused;
+    _markDirty();
+    _events.add(ManagerEvent('refreshed', t.fileName, t));
+    if (resumeNow) {
+      resume(id);
+    } else {
+      notify();
+    }
+    unawaited(save());
+    return true;
   }
 
   Future<void> clearHistory() async {
@@ -455,6 +536,9 @@ class DownloadManager extends Notifier {
         t.status = TaskStatus.failed;
         t.error = '$e';
         t.speed = 0;
+        // v1.8: 401/403/404/410, "expired" texts, an HTML page or another size
+        // -> "Link expired" with a Refresh link action (HTTP(S) only).
+        t.linkExpired = t.kind == TaskKind.http && isExpiredFailure(e);
         _addHistory(t, success: false);
         _events.add(ManagerEvent('failed', t.fileName, t));
       }

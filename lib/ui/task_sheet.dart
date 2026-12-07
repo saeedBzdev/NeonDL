@@ -12,6 +12,7 @@ import '../services.dart';
 import 'downloads_page.dart';
 import 'file_open.dart';
 import 'home.dart';
+import 'refresh_sheet.dart';
 import 'theme.dart';
 import '../l10n/l10n.dart';
 
@@ -147,6 +148,13 @@ class _TaskSheetState extends State<_TaskSheet> {
               onPressed: () => m.retry(t.id),
               icon: const Icon(Icons.refresh_rounded),
               label: Text(t.status == TaskStatus.failed ? tr('تلاش دوباره') : tr('دانلود مجدد'))),
+        // v1.8: give an unfinished download a new (fresh) link and keep its parts.
+        if (t.status != TaskStatus.completed)
+          (t.linkExpired ? FilledButton.icon : OutlinedButton.icon)(
+              key: const ValueKey('sheet-refresh-link'),
+              onPressed: () => showRefreshLinkSheet(context, widget.services, t),
+              icon: const Icon(Icons.link_rounded),
+              label: Text(tr('تازه‌سازی لینک'))),
         if (t.status == TaskStatus.completed)
           FilledButton.icon(
               key: const ValueKey('sheet-open'),

@@ -123,6 +123,11 @@ class DownloadTask {
   String? magnet;
   List<int> torrentSelected;
   int retries;
+  /// v1.8: the last failure looks like an expired / dead link (HTTP 401/403/
+  /// 404/410, an "expired" error, or the server suddenly answered with a web
+  /// page or a different size). The list and the failure notification then
+  /// offer "Refresh link". Cleared by a retry, a resume or a link refresh.
+  bool linkExpired;
 
   // transient
   int speed = 0;
@@ -167,6 +172,7 @@ class DownloadTask {
     this.magnet,
     List<int>? torrentSelected,
     this.retries = 0,
+    this.linkExpired = false,
   })  : segments = segments ?? [],
         headers = headers ?? {},
         torrentSelected = torrentSelected ?? [],
@@ -216,6 +222,7 @@ class DownloadTask {
         if (magnet != null) 'magnet': magnet,
         'torrentSelected': torrentSelected,
         'retries': retries,
+        if (linkExpired) 'expired': true,
       };
 
   static DateTime? _dt(dynamic v) => v == null ? null : DateTime.fromMillisecondsSinceEpoch(v as int);
@@ -264,6 +271,7 @@ class DownloadTask {
       magnet: j['magnet'],
       torrentSelected: List<int>.from(j['torrentSelected'] ?? []),
       retries: j['retries'] ?? 0,
+      linkExpired: j['expired'] == true,
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'file_open.dart';
 
 import '../core/fmt.dart';
@@ -8,6 +9,7 @@ import '../core/scheduler.dart';
 import '../core/segments.dart';
 import '../services.dart';
 import 'add_sheet.dart';
+import 'refresh_sheet.dart';
 import 'home.dart';
 import 'task_sheet.dart';
 import 'theme.dart';
@@ -287,7 +289,11 @@ class DownloadsPageState extends State<DownloadsPage> {
                         services: s,
                         selected: _sel.contains(list[i].id),
                         selecting: _sel.isNotEmpty,
-                        onLongPress: () => setState(() => _toggle(list[i].id)),
+                        // v1.8: long-press opens the item's context menu (Select is its
+                        // first entry); while selecting it keeps toggling the selection.
+                        onLongPress: () => _sel.isNotEmpty
+                            ? setState(() => _toggle(list[i].id))
+                            : _contextMenu(list[i]),
                         onTap: () => _sel.isNotEmpty ? setState(() => _toggle(list[i].id)) : showTaskSheet(context, s, list[i]),
                       ),
                     ),
@@ -648,6 +654,62 @@ class DownloadsPageState extends State<DownloadsPage> {
     );
   }
 
+  /// Long-press menu of a download (v1.8): Select, Refresh link (unfinished),
+  /// Pause / Resume, Details, Copy link, Delete.
+  Future<void> _contextMenu(DownloadTask t) async {
+    final m = s.manager;
+    final act = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      builder: (c) {
+        Widget item(String id, IconData i, String label, {Color? color}) => ListTile(
+              key: ValueKey('ctx-$id'),
+              leading: Icon(i, color: color),
+              title: Text(label, style: TextStyle(color: color)),
+              onTap: () => Navigator.pop(c, id),
+            );
+        return ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 12), children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            child: Text(t.fileName, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+          ),
+          item('select', Icons.check_circle_outline_rounded, tr('انتخاب')),
+          if (t.status != TaskStatus.completed)
+            item('refresh', Icons.link_rounded, tr('تازه‌سازی لینک'), color: t.linkExpired ? Neon.yellow : null),
+          if (t.isActive || t.status == TaskStatus.queued || t.status == TaskStatus.waiting || t.status == TaskStatus.scheduled)
+            item('pause', Icons.pause_rounded, tr('مکث')),
+          if (t.status == TaskStatus.paused) item('resume', Icons.play_arrow_rounded, tr('ادامه')),
+          if (t.status == TaskStatus.failed) item('retry', Icons.refresh_rounded, tr('تلاش دوباره')),
+          item('details', Icons.info_outline_rounded, tr('جزئیات')),
+          item('copy', Icons.copy_rounded, tr('کپی لینک')),
+          item('delete', Icons.delete_outline_rounded, tr('حذف'), color: Neon.red),
+        ]);
+      },
+    );
+    if (!mounted || act == null) return;
+    switch (act) {
+      case 'select':
+        setState(() => _toggle(t.id));
+      case 'refresh':
+        await showRefreshLinkSheet(context, s, t);
+      case 'pause':
+        m.pause(t.id);
+      case 'resume':
+        m.resume(t.id);
+      case 'retry':
+        m.retry(t.id);
+      case 'details':
+        await showTaskSheet(context, s, t);
+      case 'copy':
+        await Clipboard.setData(ClipboardData(text: t.magnet ?? t.url));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('لینک کپی شد'))));
+      case 'delete':
+        final withFile = await confirmDelete(context, 1);
+        if (withFile == null) return;
+        await m.remove(t.id, deleteFile: withFile);
+    }
+  }
+
   Widget _selectionBar() => Container(
         margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -788,7 +850,7 @@ String statusFa(DownloadTask t, {bool networkBlocked = false}) => switch (t.stat
       TaskStatus.downloading => tr('در حال دانلود'),
       TaskStatus.paused => tr('متوقف'),
       TaskStatus.completed => tr('کامل شد'),
-      TaskStatus.failed => tr('ناموفق'),
+      TaskStatus.failed => t.linkExpired ? tr('لینک منقضی شده') : tr('ناموفق'),
       TaskStatus.scheduled => t.scheduledAt != null ? tr('زمان‌بندی: {date}', {'date': jalaliStr(t.scheduledAt!)}) : tr('زمان‌بندی‌شده'),
       TaskStatus.waiting => networkBlocked ? tr('منتظر شبکه‌ی مجاز') : tr('منتظر بازه‌ی زمانی'),
       TaskStatus.merging => tr('ادغام قطعات…'),
@@ -889,6 +951,14 @@ class TaskCard extends StatelessWidget {
       case TaskStatus.paused:
         return IconButton(onPressed: () => m.resume(t.id), icon: const Icon(Icons.play_arrow_rounded, color: Neon.green));
       case TaskStatus.failed:
+        // v1.8: an expired link gets "Refresh link" instead of a plain retry.
+        if (t.linkExpired) {
+          return IconButton(
+              key: ValueKey('refresh-${t.id}'),
+              tooltip: tr('تازه‌سازی لینک'),
+              onPressed: () => showRefreshLinkSheet(context, services, t),
+              icon: const Icon(Icons.link_rounded, color: Neon.yellow));
+        }
         return IconButton(onPressed: () => m.retry(t.id), icon: const Icon(Icons.refresh_rounded, color: Neon.cyan));
       case TaskStatus.completed:
         // Opens the file itself (same logic as "Open" in the details sheet).

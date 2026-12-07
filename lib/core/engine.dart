@@ -5,13 +5,17 @@ import 'dart:typed_data';
 
 import 'models.dart';
 import 'net.dart';
+import 'refresh.dart';
 import 'segments.dart';
 
 class DownloadError implements Exception {
   final String message;
   final bool retryable;
   final int status;
-  DownloadError(this.message, {this.retryable = true, this.status = 0});
+  /// v1.8: the link itself looks dead (the server swapped the file for a web
+  /// page or a file of another size). Shown as "Link expired".
+  final bool expired;
+  DownloadError(this.message, {this.retryable = true, this.status = 0, this.expired = false});
   /// Server says "too many connections / slow down".
   bool get throttled => status == 429 || status == 503;
   @override
@@ -176,7 +180,9 @@ class HttpDownloader {
             userAgent: task.userAgent,
             authUser: task.authUser,
             authPass: task.authPass);
-        if (p.statusCode >= 400) throw DownloadError('HTTP ${p.statusCode}', retryable: p.statusCode >= 500 || p.statusCode == 429);
+        if (p.statusCode >= 400) {
+          throw DownloadError('HTTP ${p.statusCode}', retryable: p.statusCode >= 500 || p.statusCode == 429, status: p.statusCode);
+        }
         _adoptHttpsUpgrade(p);
         task.totalBytes = p.total;
         task.resumable = p.resumable;
@@ -352,6 +358,11 @@ class HttpDownloader {
     final validator = task.etag != null && !task.etag!.startsWith('W/') ? task.etag : task.lastModified;
     if (validator != null) req.headers.set('If-Range', validator);
     final res = await req.close().timeout(const Duration(seconds: 30));
+    // v1.8: an expired link often answers with a login / "link expired" web
+    // page or a different file instead of the next bytes — fail as "Link
+    // expired" (keeping the parts on disk) instead of restarting or writing
+    // that page into the file.
+    if (res.statusCode == 200 || res.statusCode == 206) _checkSwapped(res);
     if (res.statusCode == 200 && from > 0) {
       await res.drain<void>().catchError((_) {});
       if (validator != null) throw _RestartSignal();
@@ -421,6 +432,28 @@ class HttpDownloader {
     }
   }
 
+  /// Throws a non-retryable "expired" [DownloadError] when the response is a
+  /// web page for a non-HTML file, or reports another total size.
+  void _checkSwapped(HttpClientResponse res) {
+    final ct = res.headers.contentType?.mimeType ?? res.headers.value(HttpHeaders.contentTypeHeader);
+    if (looksLikeHtmlSwap(task.fileName, ct)) {
+      res.drain<void>().catchError((_) {});
+      throw DownloadError('Server returned a web page instead of the file', retryable: false, expired: true, status: res.statusCode);
+    }
+    if (task.totalBytes <= 0) return;
+    var total = -1;
+    if (res.statusCode == 206) {
+      total = totalFromContentRange(res.headers.value(HttpHeaders.contentRangeHeader));
+    } else if (res.statusCode == 200 && res.contentLength > 0) {
+      total = res.contentLength;
+    }
+    if (total > 0 && total != task.totalBytes) {
+      res.drain<void>().catchError((_) {});
+      throw DownloadError('Server file size changed ($total, expected ${task.totalBytes})',
+          retryable: false, expired: true, status: res.statusCode);
+    }
+  }
+
   // ------------------------------------------------------------ single stream
   Future<void> _runSingle() async {
     final f = File(partPath);
@@ -432,8 +465,9 @@ class HttpDownloader {
       final res = await req.close().timeout(const Duration(seconds: 30));
       if (res.statusCode >= 400) {
         await res.drain<void>().catchError((_) {});
-        throw DownloadError('HTTP ${res.statusCode}', retryable: res.statusCode >= 500);
+        throw DownloadError('HTTP ${res.statusCode}', retryable: res.statusCode >= 500, status: res.statusCode);
       }
+      _checkSwapped(res);
       if (task.totalBytes < 0 && res.contentLength > 0) task.totalBytes = res.contentLength;
       final buf = BytesBuilder(copy: false);
       var last = 0;

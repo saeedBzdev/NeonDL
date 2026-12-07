@@ -2,6 +2,35 @@
 
 All notable changes to NeonDL (نئون دانلود). Versions follow `versionName (versionCode)`.
 
+## [1.8.0] (10) — 2026-12-07
+
+### Added
+- **Refresh link** (تازه‌سازی لینک), like 1DM+: give an unfinished download (failed, paused, queued or running) a
+  new link and keep what is already downloaded. Available in the download details and in the item's long-press menu.
+  The link field is pre-filled from the clipboard; NeonDL checks the new link first (same probe as a normal start) and
+  compares the file size:
+  - same size → **keep the downloaded parts and resume** with the new link (headers, cookies, Referer and User-Agent
+    are kept unless you change them);
+  - same size but another server version (ETag / Last-Modified) → a warning, still allowed;
+  - unknown or different size, or no resume support → only **Start over with new link**.
+  HTTP(S) downloads only; FTP, HLS and torrents show "not supported for this type".
+- **"Link expired" detection**: when a download fails with HTTP 401/403/404/410, an "expired"-style error, or the
+  server suddenly sends a web page or a file of another size, it is marked **Link expired** (instead of overwriting the
+  file) and gets a **Refresh link** button in the list and in the failure notification.
+- **Auto-match**: adding a link (share, clipboard, add window) whose file name and size match an unfinished download
+  offers **Use as new link for the existing download** (keeps the MB already downloaded) or **Add as new download**.
+- **Home-screen widget** (resizable, dark neon glass): number of active downloads, total speed, up to 3 active
+  downloads with progress, and **Pause all / Resume all / Add** (Add opens the add window with the link from the
+  clipboard). "No active downloads" when idle. Works while the app is closed.
+- **Quick Settings tiles**: **NeonDL** (tap = Pause all / Resume all, shows whether anything is running, long-press
+  opens the app) and **Add from clipboard**.
+- Long-press on a download now opens a menu (Select, Refresh link, Pause/Resume, Details, Copy link, Delete);
+  **Select** starts multi-selection as before.
+- Translations for everything new in English, فارسی, العربية and 简体中文.
+
+### Changed
+- Release APKs are now built and signed by GitHub Actions (`.github/workflows/build.yml`) with the same signing key.
+
 ## [1.7.0] (9) — 2026-12-03
 
 ### Added

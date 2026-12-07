@@ -1,0 +1,152 @@
+# NeonDL release build: tests, signed arm64 release APK, artifact, and (on a v* tag)
+# a GitHub release with the APK attached. Toolchain = BUILD_NOTES.md:
+# Flutter 3.50.1 (Dart 3.14), JDK 17, compileSdk 37, Gradle 9.5 / AGP 9.3.1 (wrapper).
+name: Build release APK
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      FLUTTER_VERSION: '3.50.1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check signing secrets
+        env:
+          KS: ${{ secrets.NEONDL_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.NEONDL_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NEONDL_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.NEONDL_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$KS" ] || missing="$missing NEONDL_KEYSTORE_BASE64"
+          [ -n "$KS_PASS" ] || missing="$missing NEONDL_KEYSTORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing NEONDL_KEY_ALIAS"
+          [ -n "$KEY_PASS" ] || missing="$missing NEONDL_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing. The release APK is never signed with the debug key."
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Android SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platforms;android-37" "build-tools;36.0.0" || echo "::warning::sdkmanager could not preinstall platform 37; AGP will download it"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Version from pubspec
+        id: ver
+        run: |
+          v=$(grep -E '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*([0-9.]+)\+([0-9]+).*/\1/')
+          c=$(grep -E '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*([0-9.]+)\+([0-9]+).*/\2/')
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "code=$c" >> "$GITHUB_OUTPUT"
+          echo "NeonDL $v ($c)"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$v" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match pubspec version v$v"
+            exit 1
+          fi
+
+      - name: flutter pub get
+        run: flutter pub get
+
+      - name: flutter test
+        run: flutter test
+
+      - name: Write keystore + key.properties
+        env:
+          KS: ${{ secrets.NEONDL_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.NEONDL_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NEONDL_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.NEONDL_KEY_PASSWORD }}
+        run: |
+          echo "$KS" | base64 --decode > android/app/neondl-release.jks
+          {
+            echo "storePassword=$KS_PASS"
+            echo "keyPassword=$KEY_PASS"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storeFile=neondl-release.jks"
+          } > android/app/key.properties
+          keytool -list -v -keystore android/app/neondl-release.jks -storepass "$KS_PASS" -alias "$KEY_ALIAS" \
+            | grep -E '^\s*SHA256:' | head -1 | sed -E 's/.*SHA256:[[:space:]]*//; s/://g' | tr 'A-F' 'a-f' > /tmp/expected_cert.txt
+          [ -s /tmp/expected_cert.txt ] || { echo "::error::Could not read the keystore (wrong password/alias?)"; exit 1; }
+
+      - name: Build release APK (arm64)
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Verify signature and rename
+        id: apk
+        run: |
+          v=${{ steps.ver.outputs.version }}
+          out=NeonDL-v$v-arm64.apk
+          cp build/app/outputs/flutter-apk/app-release.apk "$out"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$out" | tee /tmp/certs.txt
+          got=$(grep -m1 'certificate SHA-256 digest' /tmp/certs.txt | awk '{print $NF}')
+          want=$(cat /tmp/expected_cert.txt)
+          if grep -q 'CN=Android Debug' /tmp/certs.txt || [ "$got" != "$want" ]; then
+            echo "::error::APK is not signed with the NeonDL release key (got $got, want $want)"
+            exit 1
+          fi
+          "$BT/aapt2" dump badging "$out" | grep -E "^package" | tee /tmp/badging.txt
+          grep -q "versionName='$v'" /tmp/badging.txt
+          grep -q "versionCode='${{ steps.ver.outputs.code }}'" /tmp/badging.txt
+          sha256sum "$out" | tee "$out.sha256"
+          echo "file=$out" >> "$GITHUB_OUTPUT"
+          rm -f android/app/neondl-release.jks android/app/key.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NeonDL-v${{ steps.ver.outputs.version }}-arm64
+          path: |
+            ${{ steps.apk.outputs.file }}
+            ${{ steps.apk.outputs.file }}.sha256
+          if-no-files-found: error
+
+      - name: Release notes from CHANGELOG
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          v=${{ steps.ver.outputs.version }}
+          awk -v ver="$v" '
+            $0 ~ "^## \\[" ver "\\]" {on=1; next}
+            on && /^## \[/ {exit}
+            on {print}
+          ' CHANGELOG.md > release_notes.md
+          [ -s release_notes.md ] || echo "NeonDL $v" > release_notes.md
+          cat release_notes.md
+
+      - name: GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: NeonDL v${{ steps.ver.outputs.version }}
+          body_path: release_notes.md
+          make_latest: 'true'
+          files: |
+            ${{ steps.apk.outputs.file }}
+            ${{ steps.apk.outputs.file }}.sha256

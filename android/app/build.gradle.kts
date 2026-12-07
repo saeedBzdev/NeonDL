@@ -59,8 +59,14 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // Release signing: android/app/key.properties (storeFile relative to android/app,
+            // e.g. storeFile=neondl-release.jks). GitHub Actions (.github/workflows/build.yml)
+            // writes both from repo secrets. On CI a missing key.properties is a hard error —
+            // never ship a debug-signed APK. Locally the debug key is still used so
+            // `flutter run --release` works without the release key.
+            if (!keystorePropertiesFile.exists() && System.getenv("CI") != null) {
+                throw GradleException("android/app/key.properties is missing: refusing to sign the release APK with the debug key")
+            }
             signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
             isMinifyEnabled = false
             isShrinkResources = false
@@ -90,7 +96,9 @@ flutter {
 tasks.matching { it.name == "mergeReleaseNativeLibs" }.configureEach {
     doLast {
         val strip = File("/usr/bin/strip")
-        if (!strip.exists()) return@doLast
+        // Only for the linux-arm64 sandbox without an NDK. GitHub Actions (x86-64 host,
+        // NDK installed) lets AGP strip the libraries itself.
+        if (!strip.exists() || System.getenv("GITHUB_ACTIONS") != null) return@doLast
         outputs.files.asFileTree.matching { include("**/arm64-v8a/libflutter.so") }.forEach { so ->
             val code = ProcessBuilder(strip.path, "--strip-unneeded", so.absolutePath)
                 .inheritIO().start().waitFor()
@@ -105,7 +113,9 @@ tasks.matching { it.name == "mergeReleaseNativeLibs" }.configureEach {
 tasks.matching { it.name == "mergeDebugNativeLibs" }.configureEach {
     doLast {
         val strip = File("/usr/bin/strip")
-        if (!strip.exists()) return@doLast
+        // Only for the linux-arm64 sandbox without an NDK. GitHub Actions (x86-64 host,
+        // NDK installed) lets AGP strip the libraries itself.
+        if (!strip.exists() || System.getenv("GITHUB_ACTIONS") != null) return@doLast
         outputs.files.asFileTree.matching { include("**/arm64-v8a/*.so") }.forEach { so ->
             val code = ProcessBuilder(strip.path, "--strip-unneeded", so.absolutePath)
                 .inheritIO().start().waitFor()

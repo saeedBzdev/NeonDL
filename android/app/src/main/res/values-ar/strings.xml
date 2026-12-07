@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.8 home-screen widget + Quick Settings tile (runtime texts come from the app's own language; these are the fallbacks / system labels). -->
+<resources>
+    <string name="widget_label">تنزيلات NeonDL</string>
+    <string name="widget_description">التنزيلات النشطة والسرعة الإجمالية وأزرار إيقاف الكل / استئناف الكل / إضافة</string>
+    <string name="widget_title">NeonDL</string>
+    <string name="widget_none">لا توجد تنزيلات نشطة</string>
+    <string name="widget_idle">جاهز</string>
+    <string name="widget_paused">متوقف مؤقتًا</string>
+    <string name="widget_pause_all">إيقاف الكل مؤقتًا</string>
+    <string name="widget_resume_all">استئناف الكل</string>
+    <string name="widget_add">إضافة</string>
+    <string name="tile_label">NeonDL</string>
+    <string name="tile_add_label">إضافة من الحافظة</string>
+</resources>

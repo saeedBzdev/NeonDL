@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../core/fmt.dart';
 import '../core/links.dart';
 import '../core/manager.dart';
+import '../core/models.dart';
 import '../core/version.dart';
 import '../services.dart';
 import 'about_page.dart';
@@ -18,6 +19,7 @@ import 'downloads_page.dart';
 import 'extractor_page.dart';
 import 'file_open.dart';
 import 'help_page.dart';
+import 'refresh_sheet.dart';
 import 'remote_page.dart';
 import 'settings_page.dart';
 import 'task_sheet.dart';
@@ -88,7 +90,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   late Section _section = widget.initial;
-  StreamSubscription? _evSub, _shareSub, _openSub;
+  StreamSubscription? _evSub, _shareSub, _openSub, _addSub;
   String _lastClip = '';
   final _scaffold = GlobalKey<ScaffoldState>();
   final _downloadsKey = GlobalKey<DownloadsPageState>();
@@ -102,6 +104,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _evSub = s.manager.events.listen(_onEvent);
     _shareSub = s.sharedLinks.listen(_onShared);
     _openSub = s.openRequests.listen(_onOpen);
+    _addSub = s.addRequests.listen((_) => _onAddRequest());
     if (!widget.skipStartup) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _startup());
     }
@@ -113,6 +116,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _evSub?.cancel();
     _shareSub?.cancel();
     _openSub?.cancel();
+    _addSub?.cancel();
     super.dispose();
   }
 
@@ -131,6 +135,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (shared != null) _onShared(shared);
     final open = await s.takeOpenRequest();
     if (open != null) _onOpen(open);
+    if (await s.takeAddRequest()) _onAddRequest();
     await _maybeAskBattery();
     await _checkClipboard();
   }
@@ -193,7 +198,37 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
     final t = req['id'] == null ? null : s.manager.byId(req['id']!);
     if (_section != Section.downloads) setState(() => _section = Section.downloads);
-    if (t != null) showTaskSheet(context, s, t);
+    if (t == null) return;
+    // v1.8: "Refresh link" on a failure notification.
+    if (req['refresh'] != null && t.status != TaskStatus.completed) {
+      showRefreshLinkSheet(context, s, t);
+    } else {
+      showTaskSheet(context, s, t);
+    }
+  }
+
+  /// v1.8: "Add" on the home-screen widget / "Add from clipboard" tile: open
+  /// the add sheet (it pre-fills the link from the clipboard by itself).
+  Future<void> _onAddRequest() async {
+    if (!mounted) return;
+    if (_section != Section.downloads) setState(() => _section = Section.downloads);
+    // Android only lets a focused app read the clipboard: give the window a
+    // moment to gain focus after the launch from the widget / tile.
+    await Future.delayed(const Duration(milliseconds: 250));
+    if (!mounted) return;
+    String url = '';
+    try {
+      final d = await Clipboard.getData(Clipboard.kTextPlain);
+      final u = urlsInText(d?.text ?? '');
+      if (u.isNotEmpty) url = u.first;
+    } catch (_) {}
+    if (!mounted) return;
+    if (url.startsWith('magnet:')) {
+      setState(() => _section = Section.torrent);
+      TorrentPage.pendingMagnet.value = url;
+      return;
+    }
+    await showAddSheet(context, s, url: url);
   }
 
   void _onShared(String text) {

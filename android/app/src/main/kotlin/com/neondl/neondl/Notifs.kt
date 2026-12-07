@@ -182,6 +182,16 @@ object Notifs {
         return PendingIntent.getActivity(ctx, ("open/$id/${path != null}").hashCode(), i, flags())
     }
 
+    /** Opens the app on the "Refresh link" sheet of task [id]. */
+    private fun openRefresh(ctx: Context, id: String): PendingIntent {
+        val i = Intent(ctx, MainActivity::class.java)
+            .setAction(OPEN_TASK)
+            .putExtra("id", id)
+            .putExtra("refresh", "1")
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        return PendingIntent.getActivity(ctx, ("refresh/$id").hashCode(), i, flags())
+    }
+
     private fun action(ctx: Context, icon: Int, label: String, act: String, id: String): Notification.Action =
         Notification.Action.Builder(Icon.createWithResource(ctx, icon), label, actionIntent(ctx, act, id)).build()
 
@@ -255,7 +265,8 @@ object Notifs {
 
     /** Completion (tap opens the file) or failure (tap opens the app, with Retry).
      * Standalone (no group): the group summary no longer exists. */
-    fun result(ctx: Context, id: String, title: String, text: String, success: Boolean, path: String?, retryLabel: String?) {
+    fun result(ctx: Context, id: String, title: String, text: String, success: Boolean, path: String?, retryLabel: String?,
+               refreshLabel: String? = null) {
         val b = builder(ctx, doneChannelId(ctx))
             .setSmallIcon(if (success) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_notify_error)
             .setContentTitle(title)
@@ -266,6 +277,11 @@ object Notifs {
             .setCategory(if (success) Notification.CATEGORY_STATUS else Notification.CATEGORY_ERROR)
             .setContentIntent(openApp(ctx, id, if (success) path else null))
         if (!success && retryLabel != null) b.addAction(action(ctx, android.R.drawable.ic_popup_sync, retryLabel, "retry", id))
+        // v1.8: link expired -> "Refresh link" opens the app on the task's refresh sheet.
+        if (!success && refreshLabel != null) {
+            b.addAction(Notification.Action.Builder(Icon.createWithResource(ctx, android.R.drawable.ic_menu_edit),
+                refreshLabel, openRefresh(ctx, id)).build())
+        }
         nm(ctx).cancel(id, ID_PROGRESS)
         nm(ctx).notify(id, ID_RESULT, b.build())
     }

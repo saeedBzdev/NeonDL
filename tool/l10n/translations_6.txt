@@ -1,0 +1,174 @@
+تازه‌سازی لینک
+Refresh link
+تحديث الرابط
+刷新链接
+
+لینک منقضی شده
+Link expired
+انتهت صلاحية الرابط
+链接已过期
+
+لینک جدید
+New link
+الرابط الجديد
+新链接
+
+چسباندن
+Paste
+لصق
+粘贴
+
+بررسی لینک
+Check link
+فحص الرابط
+检查链接
+
+بررسی دوباره
+Check again
+افحص مجددًا
+重新检查
+
+{a} از {b} دانلود شده
+{a} of {b} downloaded
+تم تنزيل {a} من {b}
+已下载 {a} / {b}
+
+{a} دانلود شده
+{a} downloaded
+تم تنزيل {a}
+已下载 {a}
+
+{a} از {b}
+{a} of {b}
+{a} من {b}
+{a} / {b}
+
+حجم فایل یکسان است. بخش‌های دانلودشده نگه داشته می‌شوند.
+The file size matches. The parts already downloaded will be kept.
+حجم الملف مطابق. سيتم الاحتفاظ بالأجزاء التي تم تنزيلها.
+文件大小一致，已下载的部分将被保留。
+
+حجم یکسان است ولی نسخه‌ی فایل روی سرور (ETag / Last-Modified) فرق دارد. شاید فایل عوض شده باشد؛ اگر مطمئنی ادامه بده.
+The size matches, but the server's file version (ETag / Last-Modified) is different. The file may have changed — continue only if you are sure.
+الحجم مطابق، لكن إصدار الملف على الخادم (ETag / Last-Modified) مختلف. ربما تغيّر الملف؛ تابع فقط إذا كنت متأكدًا.
+大小一致，但服务器上的文件版本（ETag / Last-Modified）不同。文件可能已更改——确定无误再继续。
+
+حجم فایل نامشخص است، پس نمی‌توان بخش‌های قبلی را نگه داشت. فقط شروع دوباره با لینک جدید ممکن است.
+The file size is unknown, so the downloaded parts can't be kept. You can only start over with the new link.
+حجم الملف غير معروف، لذا لا يمكن الاحتفاظ بالأجزاء السابقة. يمكنك فقط البدء من جديد بالرابط الجديد.
+文件大小未知，无法保留已下载的部分。只能使用新链接重新开始。
+
+حجم فایل فرق دارد ({a} به‌جای {b}). این فایل دیگری است؛ فقط شروع دوباره با لینک جدید ممکن است.
+The file size is different ({a} instead of {b}). This is another file — you can only start over with the new link.
+حجم الملف مختلف ({a} بدلًا من {b}). هذا ملف آخر؛ يمكنك فقط البدء من جديد بالرابط الجديد.
+文件大小不同（{a}，而不是 {b}）。这是另一个文件——只能使用新链接重新开始。
+
+سرور از ادامه‌ی دانلود (Range) پشتیبانی نمی‌کند؛ فقط شروع دوباره با لینک جدید ممکن است.
+The server doesn't support resuming (Range); you can only start over with the new link.
+لا يدعم الخادم استئناف التنزيل (Range)؛ يمكنك فقط البدء من جديد بالرابط الجديد.
+服务器不支持断点续传（Range），只能使用新链接重新开始。
+
+لینک جدید به‌جای فایل یک صفحه‌ی وب برمی‌گرداند. لینک مستقیم فایل را وارد کن.
+The new link returns a web page instead of the file. Enter the file's direct link.
+يُعيد الرابط الجديد صفحة ويب بدلًا من الملف. أدخل الرابط المباشر للملف.
+新链接返回的是网页而不是文件。请输入文件的直链。
+
+لینک جدید کار نمی‌کند (HTTP {code}).
+The new link doesn't work (HTTP {code}).
+الرابط الجديد لا يعمل (HTTP {code}).
+新链接无法使用（HTTP {code}）。
+
+تازه‌سازی لینک برای این نوع دانلود پشتیبانی نمی‌شود.
+Refresh link is not supported for this type of download.
+تحديث الرابط غير مدعوم لهذا النوع من التنزيلات.
+此类下载不支持刷新链接。
+
+شروع دوباره با لینک جدید؟
+Start over with the new link?
+البدء من جديد بالرابط الجديد؟
+使用新链接重新开始？
+
+{a} دانلودشده پاک می‌شود و دانلود از صفر با لینک جدید شروع می‌شود.
+The {a} already downloaded will be deleted and the download starts from zero with the new link.
+سيُحذف {a} الذي تم تنزيله ويبدأ التنزيل من الصفر بالرابط الجديد.
+已下载的 {a} 将被删除，并使用新链接从头开始下载。
+
+شروع دوباره
+Start over
+البدء من جديد
+重新开始
+
+شروع دوباره با لینک جدید
+Start over with new link
+البدء من جديد بالرابط الجديد
+使用新链接重新开始
+
+نگه‌داشتن {a} و ادامه
+Keep {a} and resume
+الاحتفاظ بـ {a} والاستئناف
+保留 {a} 并继续
+
+تازه‌سازی لینک انجام نشد
+Couldn't refresh the link
+تعذّر تحديث الرابط
+无法刷新链接
+
+لینک به‌روز شد — ادامه‌ی دانلود
+Link updated — resuming the download
+تم تحديث الرابط — استئناف التنزيل
+链接已更新——继续下载
+
+لینک به‌روز شد — دانلود از اول
+Link updated — downloading from the start
+تم تحديث الرابط — التنزيل من البداية
+链接已更新——从头开始下载
+
+هدرها، کوکی‌ها، Referer و User-Agent فعلی حفظ می‌شوند مگر این‌که پایین تغییرشان بدهی.
+Current headers, cookies, Referer and User-Agent are kept unless you change them below.
+تُحفَظ الترويسات وملفات تعريف الارتباط وReferer وUser-Agent الحالية ما لم تغيّرها أدناه.
+当前的请求头、Cookie、Referer 和 User-Agent 会保留，除非你在下方修改。
+
+هدرها، کوکی و User-Agent
+Headers, cookies & User-Agent
+الترويسات وملفات تعريف الارتباط وUser-Agent
+请求头、Cookie 和 User-Agent
+
+این لینک همان فایل یک دانلود ناتمام است
+This link is the same file as an unfinished download
+هذا الرابط هو نفس ملف تنزيل غير مكتمل
+此链接与一个未完成的下载是同一文件
+
+استفاده به‌عنوان لینک جدید دانلود قبلی (نگه‌داشتن {a} دانلودشده)
+Use as new link for the existing download (keeps {a} already downloaded)
+استخدامه رابطًا جديدًا للتنزيل الحالي (مع الاحتفاظ بـ {a} تم تنزيله)
+用作现有下载的新链接（保留已下载的 {a}）
+
+افزودن به‌عنوان دانلود جدید
+Add as new download
+إضافة كتنزيل جديد
+作为新下载添加
+
+انتخاب
+Select
+تحديد
+选择
+
+جزئیات
+Details
+التفاصيل
+详情
+
+دانلود فعالی نیست
+No active downloads
+لا توجد تنزيلات نشطة
+没有正在进行的下载
+
++{n} دانلود دیگر
++{n} more
++{n} أخرى
+另外 {n} 个
+
+افزودن
+Add
+إضافة
+添加

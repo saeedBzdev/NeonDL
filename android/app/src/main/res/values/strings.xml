@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.8 home-screen widget + Quick Settings tile (runtime texts come from the app's own language; these are the fallbacks / system labels). -->
+<resources>
+    <string name="widget_label">NeonDL downloads</string>
+    <string name="widget_description">Active downloads, total speed and Pause all / Resume all / Add</string>
+    <string name="widget_title">NeonDL</string>
+    <string name="widget_none">No active downloads</string>
+    <string name="widget_idle">Ready</string>
+    <string name="widget_paused">Paused</string>
+    <string name="widget_pause_all">Pause all</string>
+    <string name="widget_resume_all">Resume all</string>
+    <string name="widget_add">Add</string>
+    <string name="tile_label">NeonDL</string>
+    <string name="tile_add_label">Add from clipboard</string>
+</resources>

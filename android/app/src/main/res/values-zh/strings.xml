@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.8 home-screen widget + Quick Settings tile (runtime texts come from the app's own language; these are the fallbacks / system labels). -->
+<resources>
+    <string name="widget_label">NeonDL 下载</string>
+    <string name="widget_description">活动下载、总速度以及全部暂停 / 全部继续 / 添加</string>
+    <string name="widget_title">NeonDL</string>
+    <string name="widget_none">没有正在进行的下载</string>
+    <string name="widget_idle">就绪</string>
+    <string name="widget_paused">已暂停</string>
+    <string name="widget_pause_all">全部暂停</string>
+    <string name="widget_resume_all">全部继续</string>
+    <string name="widget_add">添加</string>
+    <string name="tile_label">NeonDL</string>
+    <string name="tile_add_label">从剪贴板添加</string>
+</resources>

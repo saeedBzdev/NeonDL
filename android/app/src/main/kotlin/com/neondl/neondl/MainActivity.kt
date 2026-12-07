@@ -37,6 +37,9 @@ class MainActivity : FlutterActivity() {
         private val pendingOpen = ArrayList<Map<String, String?>>()
         @Volatile private var dartPulledShared = false
         @Volatile private var dartPulledOpen = false
+        // v1.8: widget "Add" / "Add from clipboard" tile.
+        @Volatile private var pendingAdd = false
+        @Volatile private var dartPulledAdd = false
     }
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
@@ -69,11 +72,15 @@ class MainActivity : FlutterActivity() {
         extractOpen(i)?.let { o ->
             if (dartPulledOpen && ch != null) ch.invokeMethod("open", o) else pendingOpen.add(o)
         }
+        if (i?.action == NeonWidgetProvider.ACTION_ADD) {
+            if (dartPulledAdd && ch != null) ch.invokeMethod("add", null) else pendingAdd = true
+        }
     }
 
     /** Tap on a download notification: open the finished file / the task. */
     private fun extractOpen(i: Intent?): Map<String, String?>? = when (i?.action) {
-        Notifs.OPEN_FILE, Notifs.OPEN_TASK -> mapOf("id" to i.getStringExtra("id"), "path" to i.getStringExtra("path"))
+        Notifs.OPEN_FILE, Notifs.OPEN_TASK -> mapOf("id" to i.getStringExtra("id"), "path" to i.getStringExtra("path"),
+            "refresh" to i.getStringExtra("refresh"))
         else -> null
     }
 
@@ -199,6 +206,11 @@ class MainActivity : FlutterActivity() {
                         dartPulledOpen = true
                         result.success(pendingOpen.lastOrNull()); pendingOpen.clear()
                     }
+                    "takeAdd" -> {
+                        dartPulledAdd = true
+                        result.success(pendingAdd); pendingAdd = false
+                    }
+                    "widget" -> { WidgetState.save(applicationContext, call.argument<String>("json") ?: "{}"); result.success(true) }
                     "openFile" -> result.success(FileOpener.open(this, call.argument<String>("path"),
                         call.argument<String>("mime"), call.argument<String>("title")))
                     "pickTextFile" -> pickTextFile(result)

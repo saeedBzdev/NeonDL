@@ -140,8 +140,11 @@ void main() {
 
     testWidgets('selection drops tasks hidden by a filter', (tester) async {
       await setUpApp(tester);
+      // v1.8: long-press opens the context menu; "Select" starts the selection.
       await tester.longPress(find.text('song.mp3'));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('ctx-select')));
+      await tester.pumpAndSettle();
       expect(find.textContaining('selected'), findsOneWidget);
       await pick(tester, 'cat-video'); // song.mp3 is now hidden
       expect(find.textContaining('selected'), findsNothing);

@@ -24,6 +24,8 @@ class NeonApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // A widget / tile snapshot that still says "running" belongs to a dead process.
+        WidgetState.markProcessStart(this)
         ensureEngine()
     }
 
@@ -65,7 +67,8 @@ class NeonApp : Application() {
                     "result" -> {
                         Notifs.result(this, call.argument<String>("id")!!, call.argument<String>("title") ?: "",
                             call.argument<String>("text") ?: "", call.argument<Boolean>("success") ?: true,
-                            call.argument<String>("path"), call.argument<String>("retry"))
+                            call.argument<String>("path"), call.argument<String>("retry"),
+                            call.argument<String>("refresh"))
                         result.success(true)
                     }
                     "cancel" -> { Notifs.cancel(this, call.argument<String>("id")!!); result.success(true) }
@@ -77,6 +80,8 @@ class NeonApp : Application() {
                         result.success(true)
                     }
                     "enabled" -> result.success(Notifs.enabled(this))
+                    // v1.8: home-screen widget + Quick Settings tile snapshot (lib/widget_bridge.dart).
+                    "widget" -> { WidgetState.save(this, call.argument<String>("json") ?: "{}"); result.success(true) }
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) {

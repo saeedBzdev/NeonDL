@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.8 home-screen widget + Quick Settings tile (runtime texts come from the app's own language; these are the fallbacks / system labels). -->
+<resources>
+    <string name="widget_label">دانلودهای نئون دانلود</string>
+    <string name="widget_description">دانلودهای فعال، سرعت کل و دکمه‌های مکث همه / ادامه همه / افزودن</string>
+    <string name="widget_title">نئون دانلود</string>
+    <string name="widget_none">دانلود فعالی نیست</string>
+    <string name="widget_idle">آماده</string>
+    <string name="widget_paused">متوقف</string>
+    <string name="widget_pause_all">مکث همه</string>
+    <string name="widget_resume_all">ادامه همه</string>
+    <string name="widget_add">افزودن</string>
+    <string name="tile_label">نئون دانلود</string>
+    <string name="tile_add_label">افزودن از کلیپ‌بورد</string>
+</resources>

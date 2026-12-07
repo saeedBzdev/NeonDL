@@ -380,11 +380,16 @@ class DownloadNotifications {
       _shown.remove(t.id);
       _call('result', {
         'id': t.id,
-        'title': tr('دانلود ناموفق'),
+        'title': t.linkExpired ? tr('لینک منقضی شده') : tr('دانلود ناموفق'),
         'text': '${t.fileName}${t.error != null ? ' — ${t.error}' : ''}',
         'success': false,
         'retry': tr('تلاش دوباره'),
+        // v1.8: "Refresh link" opens the app's refresh sheet for this task.
+        if (t.linkExpired) 'refresh': tr('تازه‌سازی لینک'),
       });
+    } else if (e.kind == 'refreshed') {
+      // The failure row (with its Refresh link button) is obsolete now.
+      _call('cancel', {'id': t.id});
     }
     // No group summary anymore: _sync (via the manager listener) refreshes
     // the merged slot, and the idle summary is restored by services.dart.

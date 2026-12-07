@@ -2,9 +2,9 @@
 
 ## Requirements
 
-| Tool | Version used for v1.5.1 |
+| Tool | Version used for v1.8.0 |
 |---|---|
-| Flutter | 3.50.x (Dart 3.14) |
+| Flutter | 3.50.1 (Dart 3.14) |
 | JDK | 17 |
 | Android SDK | platform 36/37, build-tools 35+ |
 | Gradle / AGP / Kotlin | Gradle 9.5 wrapper, AGP 9.3, Kotlin 2.4 (resolved automatically) |
@@ -14,8 +14,8 @@ Target: `arm64-v8a` only, `minSdk 24` (Android 7.0), `targetSdk 36`.
 ## Build
 
 ```bash
-git clone https://github.com/saeedBzdev/neonDL.git
-cd neonDL
+git clone https://github.com/saeedBzdev/NeonDL.git
+cd NeonDL
 flutter pub get
 flutter test                                              # unit & widget tests
 flutter build apk --release --target-platform android-arm64
@@ -45,7 +45,8 @@ keyAlias=neondl
 keyPassword=********
 ```
 
-If `key.properties` is missing, the release build silently falls back to the **debug** key. Check with:
+If `key.properties` is missing, a local release build falls back to the **debug** key (on CI — `CI` env set — the
+build fails instead). Check with:
 
 ```bash
 apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk
@@ -53,6 +54,16 @@ apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk
 
 An APK signed with your key cannot be installed as an update over the official releases (different signature) —
 uninstall the official app first.
+
+## Official builds (GitHub Actions)
+
+`.github/workflows/build.yml` runs on a pushed `v*` tag or manually (workflow_dispatch): Flutter 3.50.1, JDK 17,
+`flutter test`, then `flutter build apk --release --target-platform android-arm64`. The signing key comes from the
+repository secrets `NEONDL_KEYSTORE_BASE64` (base64 of the .jks), `NEONDL_KEYSTORE_PASSWORD`, `NEONDL_KEY_ALIAS`,
+`NEONDL_KEY_PASSWORD`; the job writes `android/app/neondl-release.jks` and `android/app/key.properties`
+(`storeFile=neondl-release.jks`) and fails if a secret is missing or the APK isn't signed with that key — it never
+falls back to the debug key. Output: artifact `NeonDL-v<version>-arm64.apk` (+ `.sha256`); on a tag also a GitHub
+release with notes from this version's `CHANGELOG.md` section. The tag must equal `v` + the pubspec version.
 
 ## Notes
 

@@ -13,6 +13,7 @@ import 'core/manager.dart';
 import 'core/remote_server.dart';
 import 'core/store.dart';
 import 'notifications.dart';
+import 'widget_bridge.dart';
 import 'l10n/l10n.dart';
 
 class Services {
@@ -31,6 +32,19 @@ class Services {
   final _shared = StreamController<String>.broadcast();
   Stream<String> get sharedLinks => _shared.stream;
   final _open = StreamController<Map<String, String?>>.broadcast();
+
+  final _add = StreamController<void>.broadcast();
+
+  /// v1.8: "Add" pressed on the home-screen widget or the "Add from clipboard"
+  /// Quick Settings tile while the app runs (native method `add`).
+  Stream<void> get addRequests => _add.stream;
+
+  /// Test hook: what the native side sends for the widget's Add button.
+  @visibleForTesting
+  void debugDeliverAdd() => _add.add(null);
+
+  /// Home-screen widget / Quick Settings tile bridge (v1.8).
+  HomeWidgetBridge? widgetBridge;
 
   /// Taps on download notifications: {'id': task id, 'path': file to open or null}.
   Stream<Map<String, String?>> get openRequests => _open.stream;
@@ -135,6 +149,7 @@ class Services {
       _ch.setMethodCallHandler((call) async {
         if (call.method == 'shared' && call.arguments is String) _shared.add(call.arguments as String);
         if (call.method == 'open' && call.arguments is Map) _open.add(Map<String, String?>.from(call.arguments as Map));
+        if (call.method == 'add') _add.add(null);
         return null;
       });
       FlutterForegroundTask.init(
@@ -168,6 +183,19 @@ class Services {
     if (isAndroid) {
       notifications = DownloadNotifications(manager);
       await notifications!.start();
+      // Home-screen widget + Quick Settings tile (v1.8): state is pushed over
+      // `neondl/notify`, which lives in NeonApp and works without the UI.
+      widgetBridge = HomeWidgetBridge(manager)..start();
+    }
+  }
+
+  /// Widget "Add" / clipboard tile that launched the app (cold start).
+  Future<bool> takeAddRequest() async {
+    if (!isAndroid) return false;
+    try {
+      return await _ch.invokeMethod<bool>('takeAdd') ?? false;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -198,7 +226,7 @@ class Services {
     if (!isAndroid) return null;
     try {
       final m = await _ch.invokeMapMethod<String, Object?>('pickAudioFile');
-      return m == null ? null : m.map((k, v) => MapEntry(k, v?.toString()));
+      return m?.map((k, v) => MapEntry(k, v?.toString()));
     } catch (_) {
       return null;
     }
@@ -270,6 +298,8 @@ class Services {
       } else if (!want && _fgsRunning) {
         await FlutterForegroundTask.stopService();
         _fgsRunning = false;
+        // The service stopped: make sure the widget / tile show the final state.
+        widgetBridge?.pushNow();
       }
     } catch (_) {
     } finally {

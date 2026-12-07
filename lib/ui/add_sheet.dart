@@ -10,11 +10,20 @@ import '../core/fmt.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/net.dart';
+import '../core/refresh.dart';
 import '../core/segments.dart';
 import '../services.dart';
 import 'theme.dart';
 import 'ua_field.dart';
 import '../l10n/l10n.dart';
+
+/// Probe used by the add sheet (tests replace it; the real one is the engine's probeUrl).
+Future<ProbeResult> Function(String url,
+    {ProxyConfig? proxy, Map<String, String> headers, String cookies, String userAgent}) addSheetProber = probeUrl;
+
+/// "12 MB of 80 MB" (auto-match banner).
+String keptLineShort(DownloadTask t) =>
+    t.totalBytes > 0 ? tr('{a} از {b}', {'a': sz(t.downloadedBytes), 'b': sz(t.totalBytes)}) : sz(t.downloadedBytes);
 
 Future<void> showAddSheet(BuildContext context, Services s,
     {String url = '', Map<String, String> headers = const {}, String cookies = '', String? userAgent, String? fileName}) {
@@ -74,6 +83,8 @@ class _AddSheetState extends State<AddSheet> {
   bool _probing = false;
   String? _probeError;
   Timer? _deb;
+  /// v1.8 auto-match: the user chose "Add as new download" for this URL.
+  String? _matchDismissedFor;
 
   @override
   void initState() {
@@ -141,7 +152,7 @@ class _AddSheetState extends State<AddSheet> {
     });
     try {
       final px = _proxyConfig();
-      final r = await probeUrl(u.toString(),
+      final r = await addSheetProber(u.toString(),
           proxy: px ?? widget.services.manager.settings.proxy,
           headers: withBasicAuth(parseHeaderLines(_headers.text), _authUser.text.trim(), _authPass.text),
           cookies: _cookies.text,
@@ -230,6 +241,83 @@ class _AddSheetState extends State<AddSheet> {
     if (mounted) Navigator.pop(context);
   }
 
+  /// v1.8 auto-match: an unfinished download with the same file name and
+  /// size as the probed link (keeps its parts when the link is reused).
+  (DownloadTask, RefreshCheck)? _refreshMatch() {
+    final pr = _probe;
+    final url = _url.text.trim();
+    if (pr == null || pr.statusCode >= 400 || pr.total <= 0 || _isHls || _isFtp || _isMagnet) return null;
+    if (_matchDismissedFor == url) return null;
+    final clean = Uri.tryParse(url) == null ? url : splitAuth(Uri.parse(url)).uri.toString();
+    final names = {_name.text.trim(), if (pr.fileName != null) pr.fileName!, fileNameFromUrl(pr.finalUrl), fileNameFromUrl(clean)};
+    for (final n in names) {
+      final t = findRefreshCandidate(widget.services.manager.tasks, fileName: sanitizeFileName(n), size: pr.total, url: clean);
+      if (t == null) continue;
+      final c = evaluateRefresh(t, pr);
+      if (c.canKeep) return (t, c);
+    }
+    return null;
+  }
+
+  Future<void> _useAsNewLink(DownloadTask t, RefreshCheck c) async {
+    final hdrs = parseHeaderLines(_headers.text);
+    final ok = await widget.services.manager.refreshLink(t.id, _url.text.trim(),
+        check: c,
+        keepParts: true,
+        // Headers / cookies that came with the new link (e.g. from the browser)
+        // replace the old ones; otherwise the download keeps its own.
+        headers: hdrs.isEmpty ? null : hdrs,
+        cookies: _cookies.text.trim().isEmpty ? null : _cookies.text.trim());
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    Navigator.pop(context);
+    messenger?.showSnackBar(SnackBar(content: Text(ok ? tr('لینک به‌روز شد — ادامه‌ی دانلود') : tr('تازه‌سازی لینک انجام نشد'))));
+  }
+
+  Widget _matchBanner(DownloadTask t, RefreshCheck c) {
+    final p = context.pal;
+    return Container(
+      key: const ValueKey('refresh-match'),
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Neon.cyan.withValues(alpha: .10),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Neon.cyan.withValues(alpha: .35)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Icon(Icons.link_rounded, color: Neon.cyan, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text(tr('این لینک همان فایل یک دانلود ناتمام است'),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: p.text, fontSize: 13.5))),
+        ]),
+        const SizedBox(height: 4),
+        Text('${t.fileName} · ${keptLineShort(t)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontSize: 12)),
+        if (c.warn) ...[
+          const SizedBox(height: 4),
+          Text(tr('حجم یکسان است ولی نسخه‌ی فایل روی سرور (ETag / Last-Modified) فرق دارد. شاید فایل عوض شده باشد؛ اگر مطمئنی ادامه بده.'),
+              style: const TextStyle(color: Neon.yellow, fontSize: 12)),
+        ],
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          key: const ValueKey('refresh-match-use'),
+          onPressed: () => _useAsNewLink(t, c),
+          icon: const Icon(Icons.play_arrow_rounded),
+          label: Text(tr('استفاده به‌عنوان لینک جدید دانلود قبلی (نگه‌داشتن {a} دانلودشده)', {'a': sz(t.downloadedBytes)}),
+              textAlign: TextAlign.center),
+        ),
+        const SizedBox(height: 6),
+        OutlinedButton(
+          key: const ValueKey('refresh-match-new'),
+          onPressed: () => setState(() => _matchDismissedFor = _url.text.trim()),
+          child: Text(tr('افزودن به‌عنوان دانلود جدید')),
+        ),
+      ]),
+    );
+  }
+
   Future<void> _pickSchedule() async {
     final now = DateTime.now();
     final d = await showDatePicker(context: context, firstDate: now, lastDate: now.add(const Duration(days: 365)), initialDate: _schedule ?? now);
@@ -275,6 +363,7 @@ class _AddSheetState extends State<AddSheet> {
           ),
           const SizedBox(height: 8),
           _infoRow(),
+          if (_refreshMatch() case (final mt, final mc)) _matchBanner(mt, mc),
           const SizedBox(height: 10),
           if (!_isMagnet) ...[
             TextField(

@@ -14,7 +14,7 @@ import 'theme.dart';
 
 const kTelegramUrl = 'https://t.me/neondownloadupdate';
 const kTelegramHandle = '@neondownloadupdate';
-const kGithubUrl = 'https://github.com/saeedBzdev/neonDL';
+const kGithubUrl = 'https://github.com/saeedBzdev/NeonDL';
 const kDeveloperName = 'Saeed Bz';
 const kDeveloperGithub = 'saeedBzdev';
 
@@ -175,7 +175,7 @@ class _AboutPageState extends State<AboutPage> {
         mark: BrandMark(Brand.github, size: 26, color: p.text),
         tint: p.text,
         title: tr('مخزن گیت‌هاب'),
-        subtitle: 'github.com/saeedBzdev/neonDL',
+        subtitle: 'github.com/saeedBzdev/NeonDL',
         hint: tr('کد منبع و گزارش مشکل'),
         onTap: () => _open(kGithubUrl),
         onCopy: () => _copy(kGithubUrl),

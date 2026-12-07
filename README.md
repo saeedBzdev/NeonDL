@@ -7,13 +7,13 @@
 **مدیر دانلود سریع و کامل برای اندروید**<br>
 **A fast, full-featured download manager for Android**
 
-[![Version](https://img.shields.io/badge/version-1.5.1-00e5ff?style=flat-square)](https://github.com/saeedBzdev/neonDL/releases/latest)
-[![Platform](https://img.shields.io/badge/platform-Android%207.0%2B%20%28arm64%29-3ddc84?style=flat-square&logo=android&logoColor=white)](https://github.com/saeedBzdev/neonDL/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.8.0-00e5ff?style=flat-square)](https://github.com/saeedBzdev/NeonDL/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Android%207.0%2B%20%28arm64%29-3ddc84?style=flat-square&logo=android&logoColor=white)](https://github.com/saeedBzdev/NeonDL/releases/latest)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev)
 [![License: MIT](https://img.shields.io/badge/license-MIT-ff4081?style=flat-square)](LICENSE)
 [![Telegram](https://img.shields.io/badge/Telegram-@neondownloadupdate-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/neondownloadupdate)
 
-[**⬇️ دانلود آخرین نسخه / Download latest APK**](https://github.com/saeedBzdev/neonDL/releases/latest)
+[**⬇️ دانلود آخرین نسخه / Download latest APK**](https://github.com/saeedBzdev/NeonDL/releases/latest)
 
 [فارسی](#فارسی) · [English](#english)
 
@@ -30,6 +30,8 @@
 ### ✨ امکانات
 
 - ⚡ **دانلود چندبخشی** HTTP/HTTPS و FTP با قابلیت ادامه (Resume)، ورود با نام کاربری/رمز (Basic Auth و FTP)
+- 🔄 **تازه‌سازی لینک**: به دانلود ناتمام لینک جدید بده و بخش دانلودشده را نگه دار (مثل 1DM+)؛ تشخیص خودکار لینک منقضی‌شده و پیشنهاد استفاده از لینک جدیدِ همان فایل
+- 🏠 **ویجت صفحه‌ی اصلی** (دانلودهای فعال، سرعت، مکث همه / ادامه همه / افزودن) و **کاشی تنظیمات سریع** (مکث/ادامه همه، افزودن از کلیپ‌بورد)
 - 📺 **دانلود ویدیوی استریم HLS** (m3u8)
 - 🧲 **تورنت و لینک مگنت** با انتخاب فایل‌ها (آزمایشی)
 - 🌐 **مرورگر داخلی چندتب** با تشخیص خودکار فایل‌های قابل دانلود
@@ -56,7 +58,7 @@
 
 ### ⬇️ دانلود
 
-آخرین نسخه را از بخش [**Releases**](https://github.com/saeedBzdev/neonDL/releases/latest) دانلود کنید (`NeonDL-v1.5.1-arm64.apk`) و نصب کنید.
+آخرین نسخه را از بخش [**Releases**](https://github.com/saeedBzdev/NeonDL/releases/latest) دانلود کنید (`NeonDL-v1.8.0-arm64.apk`) و نصب کنید.
 
 **پیش‌نیاز:** اندروید ۷.۰ (API 24) یا بالاتر، پردازنده **arm64-v8a** (تقریباً همه گوشی‌های امروزی).
 
@@ -69,8 +71,8 @@
 </div>
 
 ```bash
-git clone https://github.com/saeedBzdev/neonDL.git
-cd neonDL
+git clone https://github.com/saeedBzdev/NeonDL.git
+cd NeonDL
 flutter pub get
 flutter test
 flutter build apk --release --target-platform android-arm64
@@ -78,13 +80,13 @@ flutter build apk --release --target-platform android-arm64
 
 <div dir="rtl">
 
-> امضای نسخه Release به کلید خودتان نیاز دارد: فایل `android/app/key.properties` و keystore خودتان را بسازید (در مخزن نیستند). بدون آن، بیلد با کلید debug امضا می‌شود.
+> امضای نسخه Release به کلید خودتان نیاز دارد: فایل `android/app/key.properties` و keystore خودتان را بسازید (در مخزن نیستند). بدون آن، بیلد با کلید debug امضا می‌شود. نسخه‌های رسمی را GitHub Actions (`.github/workflows/build.yml`) می‌سازد و امضا می‌کند.
 
 ### 👤 سازنده
 
 طراحی و توسعه: **Saeed Bz** ([@saeedBzdev](https://github.com/saeedBzdev)) · تلگرام: [@neondownloadupdate](https://t.me/neondownloadupdate)
 
-گزارش مشکل یا پیشنهاد: [Issues](https://github.com/saeedBzdev/neonDL/issues)
+گزارش مشکل یا پیشنهاد: [Issues](https://github.com/saeedBzdev/NeonDL/issues)
 
 </div>
 
@@ -97,6 +99,8 @@ flutter build apk --release --target-platform android-arm64
 ### ✨ Features
 
 - ⚡ **Multi-segment downloads** over HTTP/HTTPS and FTP with resume, plus login support (Basic auth and FTP credentials)
+- 🔄 **Refresh link**: give an unfinished download a new link and keep what is already downloaded (like 1DM+), with automatic "Link expired" detection and auto-matching of a new link to the same file
+- 🏠 **Home-screen widget** (active downloads, speed, Pause all / Resume all / Add) and **Quick Settings tiles** (Pause/Resume all, Add from clipboard)
 - 📺 **HLS stream downloads** (m3u8)
 - 🧲 **Torrent & magnet links** with per-file selection (experimental)
 - 🌐 **Built-in multi-tab browser** that detects downloadable files
@@ -118,7 +122,7 @@ See the [screenshot table above](#-تصاویر) — home (Neon Dark & Liquid Gl
 
 ### ⬇️ Download
 
-Get the latest APK from [**Releases**](https://github.com/saeedBzdev/neonDL/releases/latest) (`NeonDL-v1.5.1-arm64.apk`).
+Get the latest APK from [**Releases**](https://github.com/saeedBzdev/NeonDL/releases/latest) (`NeonDL-v1.8.0-arm64.apk`).
 
 **Requirements:** Android 7.0 (API 24) or newer, **arm64-v8a** device (virtually every modern phone).
 
@@ -129,14 +133,14 @@ News and updates: Telegram channel [**@neondownloadupdate**](https://t.me/neondo
 Full guide: [docs/BUILDING.md](docs/BUILDING.md). Quick start:
 
 ```bash
-git clone https://github.com/saeedBzdev/neonDL.git
-cd neonDL
+git clone https://github.com/saeedBzdev/NeonDL.git
+cd NeonDL
 flutter pub get
 flutter test
 flutter build apk --release --target-platform android-arm64
 ```
 
-> Release signing needs **your own key**: create `android/app/key.properties` and a keystore (they are not in this repo). Without them the release build falls back to the debug key.
+> Release signing needs **your own key**: create `android/app/key.properties` and a keystore (they are not in this repo). Without them the release build falls back to the debug key. Official releases are built and signed by GitHub Actions (`.github/workflows/build.yml`, signing key from repository secrets).
 
 ### 📂 Project layout
 
@@ -154,7 +158,7 @@ flutter build apk --release --target-platform android-arm64
 
 Designed & developed by **Saeed Bz** ([@saeedBzdev](https://github.com/saeedBzdev)) · Telegram: [@neondownloadupdate](https://t.me/neondownloadupdate)
 
-Bugs & ideas: [open an issue](https://github.com/saeedBzdev/neonDL/issues/new/choose).
+Bugs & ideas: [open an issue](https://github.com/saeedBzdev/NeonDL/issues/new/choose).
 
 ### 📄 License
 

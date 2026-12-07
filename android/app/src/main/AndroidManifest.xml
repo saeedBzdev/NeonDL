@@ -59,6 +59,10 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="magnet" />
             </intent-filter>
+            <!-- v1.8: long-press on the Quick Settings tiles opens the app. -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
         </activity>
 
         <service
@@ -67,6 +71,42 @@
             android:exported="false" />
 
         <receiver android:name=".NotifActionReceiver" android:exported="false" />
+
+        <!-- v1.8: home-screen widget (active downloads, Pause all / Resume all / Add). -->
+        <receiver
+            android:name=".NeonWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/neondl_widget_info" />
+        </receiver>
+
+        <!-- v1.8: Quick Settings tiles — Pause all / Resume all toggle, and Add from clipboard. -->
+        <service
+            android:name=".NeonTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_neondl"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+        </service>
+        <service
+            android:name=".NeonAddTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_add"
+            android:label="@string/tile_add_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <!-- content:// URIs for "Open" on a finished download (ACTION_VIEW / installer). -->
         <provider
