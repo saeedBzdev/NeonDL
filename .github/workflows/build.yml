@@ -118,6 +118,12 @@ jobs:
           "$BT/aapt2" dump badging "$out" | grep -E "^package" | tee /tmp/badging.txt
           grep -q "versionName='$v'" /tmp/badging.txt
           grep -q "versionCode='${{ steps.ver.outputs.code }}'" /tmp/badging.txt
+          size=$(stat -c %s "$out"); echo "APK size: $size bytes"
+          if [ "$size" -gt 80000000 ]; then
+            echo "::error::APK is $size bytes — native libraries were not stripped"
+            unzip -l "$out" | grep '\.so$'
+            exit 1
+          fi
           sha256sum "$out" | tee "$out.sha256"
           echo "file=$out" >> "$GITHUB_OUTPUT"
           rm -f android/app/neondl-release.jks android/app/key.properties

@@ -19,7 +19,10 @@ android {
 
     packaging {
         jniLibs {
-            keepDebugSymbols += "**/*.so"
+            // The linux-arm64 sandbox has no NDK, so AGP can't strip and the hooks below strip
+            // with /usr/bin/strip instead. On GitHub Actions (NDK available) AGP strips itself —
+            // keeping debug symbols there shipped an unstripped 170 MB libflutter.so (v1.8.0 run 1).
+            if (System.getenv("GITHUB_ACTIONS") == null) keepDebugSymbols += "**/*.so"
             // arm64 only (Xiaomi & other modern phones).
             excludes += setOf("lib/x86/**", "lib/x86_64/**", "lib/armeabi-v7a/**")
         }
@@ -90,15 +93,22 @@ flutter {
     source = "../.."
 }
 
+// Strip tool for arm64 .so files: on GitHub Actions the NDK's llvm-strip (belt and braces —
+// AGP strips there too), in the linux-arm64 sandbox (no NDK) the host's aarch64 binutils strip.
+fun hostStrip(): File? {
+    if (System.getenv("GITHUB_ACTIONS") != null) {
+        val ndk = System.getenv("ANDROID_NDK_LATEST_HOME") ?: System.getenv("ANDROID_NDK_HOME") ?: return null
+        return File(ndk, "toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip").takeIf { it.exists() }
+    }
+    return File("/usr/bin/strip").takeIf { it.exists() }
+}
+
 // The build host has no Android NDK (linux-arm64), so AGP cannot strip
 // native libs. Strip the (unstripped, ~170MB) libflutter.so with the host's
 // aarch64 binutils right after native libs are merged.
 tasks.matching { it.name == "mergeReleaseNativeLibs" }.configureEach {
     doLast {
-        val strip = File("/usr/bin/strip")
-        // Only for the linux-arm64 sandbox without an NDK. GitHub Actions (x86-64 host,
-        // NDK installed) lets AGP strip the libraries itself.
-        if (!strip.exists() || System.getenv("GITHUB_ACTIONS") != null) return@doLast
+        val strip = hostStrip() ?: return@doLast
         outputs.files.asFileTree.matching { include("**/arm64-v8a/libflutter.so") }.forEach { so ->
             val code = ProcessBuilder(strip.path, "--strip-unneeded", so.absolutePath)
                 .inheritIO().start().waitFor()
@@ -112,10 +122,7 @@ tasks.matching { it.name == "mergeReleaseNativeLibs" }.configureEach {
 // debug symbols does not change behaviour (JIT/hot reload still work).
 tasks.matching { it.name == "mergeDebugNativeLibs" }.configureEach {
     doLast {
-        val strip = File("/usr/bin/strip")
-        // Only for the linux-arm64 sandbox without an NDK. GitHub Actions (x86-64 host,
-        // NDK installed) lets AGP strip the libraries itself.
-        if (!strip.exists() || System.getenv("GITHUB_ACTIONS") != null) return@doLast
+        val strip = hostStrip() ?: return@doLast
         outputs.files.asFileTree.matching { include("**/arm64-v8a/*.so") }.forEach { so ->
             val code = ProcessBuilder(strip.path, "--strip-unneeded", so.absolutePath)
                 .inheritIO().start().waitFor()
