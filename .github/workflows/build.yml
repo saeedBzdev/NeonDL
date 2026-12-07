@@ -22,7 +22,7 @@ jobs:
     env:
       FLUTTER_VERSION: '3.50.1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Check signing secrets
         env:
@@ -41,17 +41,19 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
+      # The ubuntu runner ships the Android SDK ($ANDROID_HOME, cmdline-tools/latest).
       - name: Android SDK packages
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "platforms;android-37" "build-tools;36.0.0" || echo "::warning::sdkmanager could not preinstall platform 37; AGP will download it"
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "platforms;android-37" "build-tools;36.0.0" > /dev/null \
+            || echo "::warning::sdkmanager could not preinstall platform 37; AGP will download it"
 
       - uses: subosito/flutter-action@v2
         with:
