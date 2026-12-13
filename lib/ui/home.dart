@@ -25,6 +25,7 @@ import 'settings_page.dart';
 import 'task_sheet.dart';
 import 'theme.dart';
 import 'torrent_page.dart';
+import 'update_check_ui.dart';
 import '../l10n/l10n.dart';
 
 enum Section { downloads, browser, torrent, remote, extractor, archive, analytics, settings, help, about }
@@ -138,6 +139,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (await s.takeAddRequest()) _onAddRequest();
     await _maybeAskBattery();
     await _checkClipboard();
+    // v1.8.5: daily automatic update check (silent unless a newer
+    // version exists; the dialog's Download opens the Neon Team channel).
+    if (mounted) await checkForUpdates(context, s);
   }
 
   Future<void> _maybeAskBattery() async {

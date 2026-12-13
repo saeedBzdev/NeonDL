@@ -23,10 +23,13 @@ class MainActivity : FlutterActivity() {
 
     private var pickResult: MethodChannel.Result? = null
     private var pickAudioResult: MethodChannel.Result? = null
+    private var saveResult: MethodChannel.Result? = null
+    private var pendingSaveText: String? = null
 
     companion object {
         private const val REQ_PICK_TXT = 4711; private const val MAX_TXT = 8 * 1024 * 1024
         private const val REQ_PICK_AUDIO = 4712
+        private const val REQ_SAVE_TXT = 4713
 
         // Shares / notification taps are kept process-wide (not per activity instance) because
         // the Flutter engine outlives every activity. Until Dart has pulled once (takeShared /
@@ -97,6 +100,23 @@ class MainActivity : FlutterActivity() {
             r.success(mapOf("uri" to uri.toString(), "name" to name))
             return
         }
+        if (requestCode == REQ_SAVE_TXT) {
+            val r = saveResult ?: return
+            saveResult = null
+            val text = pendingSaveText ?: ""
+            pendingSaveText = null
+            val uri = data?.data
+            if (resultCode != RESULT_OK || uri == null) { r.success(false); return }
+            Thread {
+                val ok = try {
+                    val out = contentResolver.openOutputStream(uri, "wt") ?: throw Exception("no output stream")
+                    out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                    true
+                } catch (e: Exception) { false }
+                runOnUiThread { r.success(ok) }
+            }.start()
+            return
+        }
         if (requestCode != REQ_PICK_TXT) return
         val r = pickResult ?: return
         pickResult = null
@@ -139,6 +159,41 @@ class MainActivity : FlutterActivity() {
             try {
                 startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain"), REQ_PICK_TXT)
             } catch (e2: Exception) { pickResult = null; result.error("picker", "no file picker", null) }
+        }
+    }
+
+    /** Backup picker (v1.8.5): like pickTextFile but also accepts JSON, so a
+     * NeonDL backup (.json) is selectable. Reuses REQ_PICK_TXT / pickResult,
+     * so the chosen file's text comes back the same way. */
+    @Suppress("DEPRECATION")
+    private fun pickBackupFile(result: MethodChannel.Result) {
+        pickResult?.success(null)
+        pickResult = result
+        val types = arrayOf("application/json", "text/plain")
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, types)
+        try { startActivityForResult(i, REQ_PICK_TXT) } catch (e: Exception) {
+            try {
+                startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(Intent.EXTRA_MIME_TYPES, types), REQ_PICK_TXT)
+            } catch (e2: Exception) { pickResult = null; result.error("picker", "no file picker", null) }
+        }
+    }
+
+    /** Save-text dialog (v1.8.5, backup export): SAF ACTION_CREATE_DOCUMENT
+     * with a suggested [name]; the user picks where the file goes and the
+     * [text] is written there as UTF-8. Returns true when written, false
+     * when cancelled or the write failed. */
+    @Suppress("DEPRECATION")
+    private fun saveTextFile(name: String?, text: String?, result: MethodChannel.Result) {
+        saveResult?.success(false)
+        saveResult = result
+        pendingSaveText = text ?: ""
+        val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/json")
+            .putExtra(Intent.EXTRA_TITLE, name ?: "NeonDL-backup.json")
+        try { startActivityForResult(i, REQ_SAVE_TXT) } catch (e: Exception) {
+            saveResult = null; pendingSaveText = null; result.success(false)
         }
     }
 
@@ -214,6 +269,8 @@ class MainActivity : FlutterActivity() {
                     "openFile" -> result.success(FileOpener.open(this, call.argument<String>("path"),
                         call.argument<String>("mime"), call.argument<String>("title")))
                     "pickTextFile" -> pickTextFile(result)
+                    "pickBackupFile" -> pickBackupFile(result)
+                    "saveTextFile" -> saveTextFile(call.argument<String>("name"), call.argument<String>("text"), result)
                     "pickAudioFile" -> pickAudioFile(result)
                     "networkType" -> result.success(networkType())
                     "manufacturer" -> result.success(Build.MANUFACTURER ?: "")

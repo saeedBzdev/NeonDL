@@ -7,11 +7,11 @@
 **مدیر دانلود سریع و کامل برای اندروید**<br>
 **A fast, full-featured download manager for Android**
 
-[![Version](https://img.shields.io/badge/version-1.8.0-00e5ff?style=flat-square)](https://github.com/saeedBzdev/NeonDL/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.8.5-00e5ff?style=flat-square)](https://github.com/saeedBzdev/NeonDL/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Android%207.0%2B%20%28arm64%29-3ddc84?style=flat-square&logo=android&logoColor=white)](https://github.com/saeedBzdev/NeonDL/releases/latest)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev)
 [![License: MIT](https://img.shields.io/badge/license-MIT-ff4081?style=flat-square)](LICENSE)
-[![Telegram](https://img.shields.io/badge/Telegram-@neondownloadupdate-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/neondownloadupdate)
+[![Telegram](https://img.shields.io/badge/Telegram-@neonappsupdate-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/neonappsupdate)
 
 [**⬇️ دانلود آخرین نسخه / Download latest APK**](https://github.com/saeedBzdev/NeonDL/releases/latest)
 
@@ -58,11 +58,11 @@
 
 ### ⬇️ دانلود
 
-آخرین نسخه را از بخش [**Releases**](https://github.com/saeedBzdev/NeonDL/releases/latest) دانلود کنید (`NeonDL-v1.8.0-arm64.apk`) و نصب کنید.
+آخرین نسخه را از بخش [**Releases**](https://github.com/saeedBzdev/NeonDL/releases/latest) دانلود کنید (`NeonDL-v1.8.5-arm64.apk`) و نصب کنید.
 
 **پیش‌نیاز:** اندروید ۷.۰ (API 24) یا بالاتر، پردازنده **arm64-v8a** (تقریباً همه گوشی‌های امروزی).
 
-اخبار و نسخه‌های جدید در کانال تلگرام: [**@neondownloadupdate**](https://t.me/neondownloadupdate)
+اخبار و نسخه‌های جدید در کانال تلگرام: [**@neonappsupdate**](https://t.me/neonappsupdate)
 
 ### 🛠️ ساخت از سورس
 
@@ -84,7 +84,7 @@ flutter build apk --release --target-platform android-arm64
 
 ### 👤 سازنده
 
-طراحی و توسعه: **Saeed Bz** ([@saeedBzdev](https://github.com/saeedBzdev)) · تلگرام: [@neondownloadupdate](https://t.me/neondownloadupdate)
+طراحی و توسعه: **Saeed Bz** ([@saeedBzdev](https://github.com/saeedBzdev)) · تلگرام: [@neonappsupdate](https://t.me/neonappsupdate)
 
 گزارش مشکل یا پیشنهاد: [Issues](https://github.com/saeedBzdev/NeonDL/issues)
 
@@ -122,11 +122,11 @@ See the [screenshot table above](#-تصاویر) — home (Neon Dark & Liquid Gl
 
 ### ⬇️ Download
 
-Get the latest APK from [**Releases**](https://github.com/saeedBzdev/NeonDL/releases/latest) (`NeonDL-v1.8.0-arm64.apk`).
+Get the latest APK from [**Releases**](https://github.com/saeedBzdev/NeonDL/releases/latest) (`NeonDL-v1.8.5-arm64.apk`).
 
 **Requirements:** Android 7.0 (API 24) or newer, **arm64-v8a** device (virtually every modern phone).
 
-News and updates: Telegram channel [**@neondownloadupdate**](https://t.me/neondownloadupdate)
+News and updates: Telegram channel [**@neonappsupdate**](https://t.me/neonappsupdate)
 
 ### 🛠️ Build from source
 
@@ -156,7 +156,7 @@ flutter build apk --release --target-platform android-arm64
 
 ### 👤 Developer
 
-Designed & developed by **Saeed Bz** ([@saeedBzdev](https://github.com/saeedBzdev)) · Telegram: [@neondownloadupdate](https://t.me/neondownloadupdate)
+Designed & developed by **Saeed Bz** ([@saeedBzdev](https://github.com/saeedBzdev)) · Telegram: [@neonappsupdate](https://t.me/neonappsupdate)
 
 Bugs & ideas: [open an issue](https://github.com/saeedBzdev/NeonDL/issues/new/choose).
 

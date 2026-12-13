@@ -105,11 +105,13 @@ fun hostStrip(): File? {
 
 // The build host has no Android NDK (linux-arm64), so AGP cannot strip
 // native libs. Strip the (unstripped, ~170MB) libflutter.so with the host's
-// aarch64 binutils right after native libs are merged.
+// aarch64 binutils right after native libs are merged. libapp.so (Dart AOT)
+// is stripped too, as AGP does on CI: --strip-unneeded keeps .dynsym, which
+// the engine uses to find the snapshot symbols.
 tasks.matching { it.name == "mergeReleaseNativeLibs" }.configureEach {
     doLast {
         val strip = hostStrip() ?: return@doLast
-        outputs.files.asFileTree.matching { include("**/arm64-v8a/libflutter.so") }.forEach { so ->
+        outputs.files.asFileTree.matching { include("**/arm64-v8a/libflutter.so", "**/arm64-v8a/libapp.so") }.forEach { so ->
             val code = ProcessBuilder(strip.path, "--strip-unneeded", so.absolutePath)
                 .inheritIO().start().waitFor()
             logger.lifecycle("Stripped ${so.name} (exit $code) -> ${so.length() / 1024 / 1024} MB")

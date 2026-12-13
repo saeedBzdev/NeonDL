@@ -2,6 +2,24 @@
 
 All notable changes to NeonDL (نئون دانلود). Versions follow `versionName (versionCode)`.
 
+## [1.8.5] (11) — 2026-12-13
+
+### Added
+- **Update check**: NeonDL now checks GitHub for a newer release once a day at startup (silent when up to date
+  or offline) and on demand from Settings / About (**Check for updates**). When a new version exists, a dialog
+  shows it and the **Download** button opens the Neon Team Telegram channel
+  ([@neonappsupdate](https://t.me/neonappsupdate)), where the APK is posted.
+- **Backup & restore** (Settings → Update & backup): export downloads, settings and history to one JSON file
+  (system save dialog), and import it back with **Merge** (keep current downloads, add the backup's) or
+  **Replace**. Invalid files are rejected without changing anything; restored downloads come back paused.
+- **HLS quality selection**: adding an `.m3u8` stream whose master playlist has several variants now asks which
+  quality to download (resolution + bitrate, best preselected; variants needing a separate audio track are
+  marked). The choice is stored on the download, so resume keeps the same quality.
+
+### Changed
+- Telegram channel moved: **[@neonappsupdate](https://t.me/neonappsupdate)** (Neon Team, all Neon apps) replaces
+  @neondownloadupdate in the app and README. The old channel name stays in older changelog entries below.
+
 ## [1.8.0] (10) — 2026-12-07
 
 ### Added

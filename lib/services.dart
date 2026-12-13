@@ -217,6 +217,25 @@ class Services {
     return _ch.invokeMethod<String>('pickTextFile');
   }
 
+  /// Backup picker (v1.8.5): SAF open-document accepting JSON + text.
+  /// Returns the file's text, or null if cancelled. Throws if unreadable.
+  Future<String?> pickBackupFile() async {
+    if (!isAndroid) return null;
+    return _ch.invokeMethod<String>('pickBackupFile');
+  }
+
+  /// Save dialog (v1.8.5, backup export): SAF create-document with the
+  /// suggested [name]; writes [text] where the user chooses. Returns true
+  /// when written, false when cancelled/failed or off Android.
+  Future<bool> saveTextFile(String name, String text) async {
+    if (!isAndroid) return false;
+    try {
+      return await _ch.invokeMethod<bool>('saveTextFile', {'name': name, 'text': text}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// System audio picker (SAF ACTION_OPEN_DOCUMENT, audio/*) for the custom
   /// completion-notification sound (Settings → اعلان‌ها). Returns
   /// {'uri', 'name'} (the SAF content:// URI + display name), or null if

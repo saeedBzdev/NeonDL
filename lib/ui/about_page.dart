@@ -10,10 +10,11 @@ import '../core/version.dart';
 import '../l10n/l10n.dart';
 import '../services.dart';
 import 'brand_icons.dart';
+import 'update_check_ui.dart';
 import 'theme.dart';
 
-const kTelegramUrl = 'https://t.me/neondownloadupdate';
-const kTelegramHandle = '@neondownloadupdate';
+const kTelegramUrl = 'https://t.me/neonappsupdate';
+const kTelegramHandle = '@neonappsupdate';
 const kGithubUrl = 'https://github.com/saeedBzdev/NeonDL';
 const kDeveloperName = 'Saeed Bz';
 const kDeveloperGithub = 'saeedBzdev';
@@ -179,6 +180,22 @@ class _AboutPageState extends State<AboutPage> {
         hint: tr('کد منبع و گزارش مشکل'),
         onTap: () => _open(kGithubUrl),
         onCopy: () => _copy(kGithubUrl),
+      ),
+      const SizedBox(height: 10),
+      Glass(
+        // ListTile ink must paint on a Material inside the Glass box
+        // (same as GroupCard), otherwise the tile asserts in debug.
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            key: const Key('about-check-update'),
+            leading: const NeonTile(Icons.system_update_rounded, Neon.green, size: 36),
+            title: Text(tr('بررسی آپدیت')),
+            subtitle: Text(tr('نسخه جدید در کانال تیم نئون منتشر می‌شود'), style: TextStyle(color: p.muted, fontSize: 12)),
+            trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
+            onTap: () => checkForUpdates(context, Services.I, manual: true),
+          ),
+        ),
       ),
       section(tr('امکانات اصلی')),
       Glass(

@@ -90,6 +90,8 @@ class _TorrentPageState extends State<TorrentPage> {
         final c = buildClient(proxy: s.manager.settings.proxy);
         try {
           final req = await c.getUrl(Uri.parse(text));
+          // The client does not auto-uncompress: ask for the raw .torrent.
+          req.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
           final res = await req.close();
           final b = await res.fold<List<int>>([], (a, d) => a..addAll(d));
           path = '${dir.path}/${DateTime.now().millisecondsSinceEpoch}.torrent';

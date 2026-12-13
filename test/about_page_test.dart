@@ -103,7 +103,7 @@ void main() {
     final title = tester.getCenter(find.text('کانال تلگرام'));
     expect(mark.dx, greaterThan(title.dx));
     // Version with Persian digits.
-    expect(find.textContaining('۱.۸.۰'), findsOneWidget);
+    expect(find.textContaining('۱.۸.۵'), findsOneWidget);
   });
 
   Future<List<String>> pumpAbout(WidgetTester tester, String lang, {(String, int)? installed, bool openOk = true}) async {
@@ -137,7 +137,7 @@ void main() {
     expect(find.text('Saeed Bz'), findsOneWidget);
     expect(find.text('@saeedBzdev'), findsOneWidget);
     expect(find.text('Telegram channel'), findsOneWidget);
-    expect(find.text('@neondownloadupdate'), findsOneWidget);
+    expect(find.text('@neonappsupdate'), findsOneWidget);
     expect(find.text('GitHub repository'), findsOneWidget);
     expect(find.text('github.com/saeedBzdev/NeonDL'), findsOneWidget);
     expect(find.byWidgetPredicate((w) => w is BrandMark && w.brand == Brand.telegram), findsOneWidget);
@@ -158,7 +158,7 @@ void main() {
     await tester.tap(find.byKey(const Key('about-github')));
     await tester.pump();
     expect(opened, [kTelegramUrl, kGithubUrl]);
-    expect(kTelegramUrl, 'https://t.me/neondownloadupdate');
+    expect(kTelegramUrl, 'https://t.me/neonappsupdate');
     expect(kGithubUrl, 'https://github.com/saeedBzdev/NeonDL');
 
     await tester.longPress(find.byKey(const Key('about-github')));

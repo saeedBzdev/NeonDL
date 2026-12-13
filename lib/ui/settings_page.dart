@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/backup.dart';
 import '../core/fmt.dart';
 import '../core/models.dart';
 import '../core/scheduler.dart';
@@ -10,6 +12,7 @@ import '../core/links.dart';
 import 'home.dart' show showLinkPicker;
 import 'theme.dart';
 import 'ua_field.dart';
+import 'update_check_ui.dart';
 import '../l10n/l10n.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -220,6 +223,100 @@ class _SettingsPageState extends State<SettingsPage> {
       return;
     }
     await showLinkPicker(context, s, urls);
+  }
+
+  /// v1.8.5 backup export: tasks + settings + history as one JSON file.
+  /// On Android the system save dialog chooses the location; elsewhere
+  /// (and if the dialog is unavailable) the file lands in the save folder.
+  Future<void> _exportBackup() async {
+    final s = widget.services;
+    final m = s.manager;
+    final name = backupFileName(DateTime.now());
+    final text = encodeBackup(tasks: m.tasks, settings: m.settings, history: m.history);
+    var saved = await s.saveTextFile(name, text);
+    String? fallbackPath;
+    if (!saved && !s.isAndroid) {
+      try {
+        final f = File('${m.settings.saveDir}/$name');
+        await f.parent.create(recursive: true);
+        await f.writeAsString(text, flush: true);
+        saved = true;
+        fallbackPath = f.path;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    if (saved) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(fallbackPath == null
+              ? tr('پشتیبان ذخیره شد.')
+              : tr('پشتیبان ذخیره شد: {p}', {'p': fallbackPath}))));
+    }
+    // Cancelled save dialog: stay silent, nothing went wrong.
+  }
+
+  /// v1.8.5 backup import: validate first (a bad file changes nothing),
+  /// then ask merge vs replace, then apply.
+  Future<void> _importBackup() async {
+    final s = widget.services;
+    String? text;
+    try {
+      text = await s.pickBackupFile();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(tr('فایل خوانده نشد: {e}', {'e': e}))));
+      }
+      return;
+    }
+    if (text == null || !mounted) return;
+    final BackupData data;
+    try {
+      data = decodeBackup(text);
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e.message == 'format-too-new'
+              ? tr('این پشتیبان با نسخه جدیدتری از برنامه ساخته شده؛ اول برنامه را به‌روز کن.')
+              : tr('این فایل، پشتیبان معتبر نئون دانلود نیست.'))));
+      return;
+    }
+    final mode = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        key: const ValueKey('backup-import-dialog'),
+        title: Text(tr('بازیابی پشتیبان')),
+        content: Text(tr(
+            'این فایل {n} دانلود دارد. «ادغام» دانلودهای فعلی را نگه می‌دارد و تازه‌ها را اضافه می‌کند؛ «جایگزینی» فهرست فعلی را با پشتیبان عوض می‌کند. تنظیمات از پشتیبان گرفته می‌شود.',
+            {'n': data.tasks.length})),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('لغو'))),
+          OutlinedButton(
+              key: const ValueKey('backup-import-replace'),
+              onPressed: () => Navigator.pop(c, 'replace'),
+              child: Text(tr('جایگزینی'))),
+          FilledButton(
+              key: const ValueKey('backup-import-merge'),
+              onPressed: () => Navigator.pop(c, 'merge'),
+              child: Text(tr('ادغام'))),
+        ],
+      ),
+    );
+    if (mode == null || !mounted) return;
+    final count = await s.manager.applyBackup(data, replace: mode == 'replace');
+    if (!mounted) return;
+    // Settings object was swapped: re-read it and the text fields.
+    st = s.manager.settings;
+    _dir.text = st.saveDir;
+    _pHost.text = st.proxy.host;
+    _pPort.text = st.proxy.port > 0 ? '${st.proxy.port}' : '';
+    _pUser.text = st.proxy.user;
+    _pPass.text = st.proxy.pass;
+    _speed.text = st.speedLimitKBs > 0 ? '${st.speedLimitKBs}' : '';
+    _ua.text = st.userAgent;
+    _ptype = st.proxy.type;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('بازیابی انجام شد؛ {n} دانلود.', {'n': count}))));
   }
 
   @override
@@ -476,6 +573,38 @@ class _SettingsPageState extends State<SettingsPage> {
           Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(onPressed: _save, child: Text(tr('ذخیره پروکسی')))),
         ],
         const SizedBox(height: 6),
+      ]),
+      SectionTitle(tr('آپدیت و پشتیبان')),
+      group([
+        ListTile(
+          key: const ValueKey('check-update'),
+          contentPadding: EdgeInsets.zero,
+          leading: const NeonTile(Icons.system_update_rounded, Neon.green, size: 36),
+          title: Text(tr('بررسی آپدیت')),
+          subtitle: Text(tr('نسخه جدید در کانال تیم نئون منتشر می‌شود'), style: TextStyle(color: p.muted, fontSize: 12)),
+          trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
+          onTap: () => checkForUpdates(context, widget.services, manual: true),
+        ),
+        ListTile(
+          key: const ValueKey('backup-export'),
+          contentPadding: EdgeInsets.zero,
+          leading: const NeonTile(Icons.backup_rounded, Neon.cyan, size: 36),
+          title: Text(tr('گرفتن پشتیبان')),
+          subtitle: Text(tr('دانلودها، تنظیمات و تاریخچه در یک فایل JSON ذخیره می‌شوند'),
+              style: TextStyle(color: p.muted, fontSize: 12)),
+          trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
+          onTap: _exportBackup,
+        ),
+        ListTile(
+          key: const ValueKey('backup-import'),
+          contentPadding: EdgeInsets.zero,
+          leading: const NeonTile(Icons.restore_rounded, Neon.purple, size: 36),
+          title: Text(tr('بازیابی از پشتیبان')),
+          subtitle: Text(tr('فایل پشتیبان را انتخاب کن؛ ادغام یا جایگزینی با انتخاب توست'),
+              style: TextStyle(color: p.muted, fontSize: 12)),
+          trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
+          onTap: _importBackup,
+        ),
       ]),
       SectionTitle(tr('پیشرفته')),
       group([

@@ -44,6 +44,20 @@ void applyHeaders(HttpClientRequest req, {Map<String, String> headers = const {}
   if (cookies.trim().isNotEmpty) req.headers.set(HttpHeaders.cookieHeader, cookies.trim());
 }
 
+/// Reads a whole (small) text/JSON response body as UTF-8. Clients from
+/// [buildClient] do not auto-uncompress, so a gzip body is decoded here.
+Future<String> readBodyText(HttpClientResponse res) async {
+  final bb = await res.fold<BytesBuilder>(BytesBuilder(copy: false), (b, d) => b..add(d));
+  var bytes = bb.takeBytes();
+  final enc = (res.headers.value(HttpHeaders.contentEncodingHeader) ?? '').trim().toLowerCase();
+  if (enc == 'gzip' || enc == 'x-gzip' || (bytes.length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b)) {
+    try {
+      bytes = Uint8List.fromList(gzip.decode(bytes));
+    } catch (_) {}
+  }
+  return utf8.decode(bytes, allowMalformed: true);
+}
+
 /// Parses "Key: value" lines into a header map.
 Map<String, String> parseHeaderLines(String text) {
   final m = <String, String>{};

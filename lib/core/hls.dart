@@ -182,6 +182,61 @@ HlsVariant pickBestVariant(List<HlsVariant> v, Map<String, Uri> audioGroups) {
   return muxed.isNotEmpty ? muxed.first : sorted.first;
 }
 
+/// Variants for the quality picker (v1.8.5): highest bandwidth first,
+/// duplicates (same resolution + bandwidth) collapsed. The preselected
+/// entry is [pickBestVariant], not necessarily the first row.
+List<HlsVariant> sortedVariants(List<HlsVariant> v) {
+  final sorted = [...v]..sort((a, b) => b.bandwidth.compareTo(a.bandwidth));
+  final seen = <String>{};
+  return [for (final x in sorted) if (seen.add('${x.resolution}|${x.bandwidth}')) x];
+}
+
+/// True when this variant needs a separate audio rendition to have sound
+/// (which NeonDL does not merge — the picker marks such rows).
+bool variantNeedsSeparateAudio(HlsVariant v, Map<String, Uri> audioGroups) =>
+    v.audioGroup != null && audioGroups.containsKey(v.audioGroup);
+
+/// `1920x1080 · 5.0 Mbps`, or just the bitrate when no resolution is given.
+String variantLabel(HlsVariant v) {
+  final mbps = v.bandwidth > 0 ? '${(v.bandwidth / 1000000).toStringAsFixed(1)} Mbps' : '';
+  final res = (v.resolution ?? '').trim();
+  if (res.isNotEmpty && mbps.isNotEmpty) return '$res · $mbps';
+  return res.isNotEmpty ? res : mbps;
+}
+
+/// Fetches a playlist for the quality picker. Returns the parsed playlist
+/// (master with variants, or a plain media playlist); throws on network /
+/// HTTP / parse errors so the caller can simply proceed without a picker.
+/// Uses the same proxy/headers/cookies/UA the download itself would use.
+Future<HlsPlaylist> fetchHlsPlaylist(
+  String url, {
+  ProxyConfig? proxy,
+  Map<String, String> headers = const {},
+  String cookies = '',
+  String userAgent = '',
+  String authUser = '',
+  String authPass = '',
+}) async {
+  final uri = Uri.parse(url);
+  final client = buildClient(proxy: proxy, userAgent: userAgent.isEmpty ? kDefaultUA : userAgent,
+      timeout: const Duration(seconds: 12));
+  try {
+    final req = await client.getUrl(uri);
+    applyHeaders(req, headers: withBasicAuth(headers, authUser, authPass), cookies: cookies, userAgent: userAgent);
+    final res = await req.close().timeout(const Duration(seconds: 20));
+    if (res.statusCode >= 400) {
+      await res.drain<void>().catchError((_) {});
+      throw DownloadError('HTTP ${res.statusCode}', retryable: res.statusCode >= 500);
+    }
+    final bytes = await res
+        .fold<BytesBuilder>(BytesBuilder(copy: false), (b, c) => b..add(c))
+        .timeout(const Duration(seconds: 20));
+    return parsePlaylist(utf8.decode(bytes.takeBytes(), allowMalformed: true), uri);
+  } finally {
+    client.close(force: true);
+  }
+}
+
 Uint8List aes128Decrypt(Uint8List data, Uint8List key, Uint8List iv) {
   final cipher = pc.PaddedBlockCipherImpl(pc.PKCS7Padding(), pc.CBCBlockCipher(pc.AESEngine()))
     ..init(false, pc.PaddedBlockCipherParameters(pc.ParametersWithIV(pc.KeyParameter(key), iv), null));
@@ -269,6 +324,23 @@ class HlsDownloader {
   }
 
   Future<HlsPlaylist> resolveMedia() async {
+    // v1.8.5: a quality the user picked at add time is stored on the task;
+    // go straight to that variant playlist so start AND resume keep the
+    // same quality. If it no longer parses as a media playlist (expired
+    // signed URL etc.), fall back to resolving the master as before.
+    final picked = task.hlsVariantUrl;
+    if (picked != null && picked.isNotEmpty) {
+      try {
+        final uri = Uri.parse(picked);
+        final pl = parsePlaylist(utf8.decode(await _retry(() => _get(uri)), allowMalformed: true), uri);
+        if (!pl.isMaster && pl.segments.isNotEmpty) {
+          separateAudio = task.hlsSeparateAudio;
+          return pl;
+        }
+      } catch (_) {
+        // fall through to the master playlist
+      }
+    }
     var uri = Uri.parse(task.url);
     var pl = parsePlaylist(utf8.decode(await _retry(() => _get(uri)), allowMalformed: true), uri);
     if (pl.isMaster) {

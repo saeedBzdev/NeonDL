@@ -7,6 +7,7 @@ import '../core/checksum.dart';
 import '../core/dup.dart';
 import '../core/engine.dart';
 import '../core/fmt.dart';
+import '../core/hls.dart';
 import '../core/links.dart';
 import '../core/models.dart';
 import '../core/net.dart';
@@ -85,6 +86,11 @@ class _AddSheetState extends State<AddSheet> {
   Timer? _deb;
   /// v1.8 auto-match: the user chose "Add as new download" for this URL.
   String? _matchDismissedFor;
+  /// v1.8.5 HLS quality choice (null = automatic best). Reset when the URL
+  /// changes so a choice never leaks onto a different stream.
+  HlsVariant? _hlsVariant;
+  bool _hlsSeparateAudio = false;
+  String? _hlsChoiceFor;
 
   @override
   void initState() {
@@ -115,6 +121,11 @@ class _AddSheetState extends State<AddSheet> {
 
   void _onUrl() {
     final u = _url.text.trim();
+    if (_hlsChoiceFor != null && _hlsChoiceFor != u) {
+      _hlsVariant = null;
+      _hlsSeparateAudio = false;
+      _hlsChoiceFor = null;
+    }
     if (!_nameEdited && u.isNotEmpty && !_isMagnet) {
       var n = fileNameFromUrl(u);
       if (n.toLowerCase().endsWith('.m3u8')) n = '${n.substring(0, n.length - 5)}.ts';
@@ -174,6 +185,73 @@ class _AddSheetState extends State<AddSheet> {
     }
   }
 
+  /// v1.8.5: for an HLS master playlist with several variants, let the
+  /// user pick the quality (best muxed preselected). Returns false only
+  /// when the user cancels the picker; any fetch/parse problem or a single
+  /// variant proceeds silently with the automatic choice, as before.
+  Future<bool> _pickHlsQuality(String cleanUrl, String authUser, String authPass) async {
+    if (_hlsChoiceFor == _url.text.trim() && _hlsVariant != null) return true;
+    final HlsPlaylist pl;
+    try {
+      pl = await fetchHlsPlaylist(cleanUrl,
+          proxy: _proxyConfig() ?? widget.services.manager.settings.proxy,
+          headers: parseHeaderLines(_headers.text),
+          cookies: _cookies.text.trim(),
+          userAgent: _ua.text.trim(),
+          authUser: authUser,
+          authPass: authPass);
+    } catch (_) {
+      return true; // unreachable/odd playlist: the download itself will report
+    }
+    if (!pl.isMaster || pl.variants.length < 2 || !mounted) return true;
+    final variants = sortedVariants(pl.variants);
+    var selected = pickBestVariant(pl.variants, pl.audioGroups);
+    final picked = await showDialog<HlsVariant>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setLocal) => AlertDialog(
+          key: const ValueKey('hls-quality-dialog'),
+          title: Text(tr('کیفیت ویدیو')),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final v in variants)
+                  ListTile(
+                    key: ValueKey('hls-quality-${v.resolution}-${v.bandwidth}'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                        identical(v, selected) ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                        color: identical(v, selected) ? Neon.cyan : null),
+                    onTap: () => setLocal(() => selected = v),
+                    title: Text(variantLabel(v).isEmpty ? tr('کیفیت نامشخص') : variantLabel(v),
+                        textDirection: TextDirection.ltr),
+                    subtitle: variantNeedsSeparateAudio(v, pl.audioGroups)
+                        ? Text(tr('صدای جدا دارد؛ ویدیو بدون صدا ذخیره می‌شود'),
+                            style: const TextStyle(color: Neon.orange, fontSize: 12))
+                        : null,
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('لغو'))),
+            FilledButton(
+                key: const ValueKey('hls-quality-ok'),
+                onPressed: () => Navigator.pop(c, selected),
+                child: Text(tr('انتخاب'))),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return false;
+    _hlsVariant = picked;
+    _hlsSeparateAudio = variantNeedsSeparateAudio(picked, pl.audioGroups);
+    _hlsChoiceFor = _url.text.trim();
+    return true;
+  }
+
   Future<void> _submit(bool startNow) async {
     final s = widget.services;
     final m = s.manager;
@@ -211,6 +289,11 @@ class _AddSheetState extends State<AddSheet> {
       if (a == DupAction.rename) name = suggested;
       replace = a == DupAction.replace;
     }
+    // Fetch variants from the probe's final URL when there was a redirect,
+    // so relative variant playlists resolve against the real host.
+    final hlsUrl = (_probe != null && _probe!.statusCode < 400) ? _probe!.finalUrl : cleanUrl;
+    if (_isHls && !await _pickHlsQuality(hlsUrl, authUser, authPass)) return;
+    if (!mounted) return;
     final hash = _hash.text.trim();
     final t = DownloadTask(
       id: m.newId(),
@@ -229,6 +312,9 @@ class _AddSheetState extends State<AddSheet> {
       scheduledAt: _schedule,
       hashAlgo: hash.isNotEmpty ? (algoForDigest(hash) ?? _algo) : _algo,
       expectedHash: hash,
+      hlsVariantUrl: _isHls ? _hlsVariant?.uri.toString() : null,
+      hlsQuality: _isHls && _hlsVariant != null ? variantLabel(_hlsVariant!) : '',
+      hlsSeparateAudio: _isHls && _hlsSeparateAudio,
     );
     if (_probe != null && _probe!.statusCode < 400 && !_isHls && !_isFtp && _probe!.finalUrl == cleanUrl) {
       // reuse the probe so the download starts instantly

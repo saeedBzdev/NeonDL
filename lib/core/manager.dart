@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'analytics.dart';
+import 'backup.dart';
 import 'checksum.dart';
 import 'dup.dart';
 import 'engine.dart';
@@ -444,6 +445,52 @@ class DownloadManager extends Notifier {
     history.clear();
     await store.saveHistory(history);
     notify();
+  }
+
+  // ---------------------------------------------------------------- backup (v1.8.5)
+  /// Applies a validated backup. [replace] swaps the whole task list and
+  /// history for the backup's; otherwise imported tasks merge in (same id
+  /// or same URL+name are skipped) and history entries append. Settings are
+  /// always taken from the backup, except the save folder: a folder from
+  /// another phone may not exist here, so the current one is kept when the
+  /// backup's is empty or unwritable-looking (not an absolute path).
+  /// Running downloads are paused first. Returns how many tasks were added
+  /// (merge) or restored (replace). Nothing here runs on an invalid file —
+  /// decodeBackup() validates before this is called.
+  Future<int> applyBackup(BackupData data, {required bool replace}) async {
+    pauseAll();
+    // Let stopped runners release their files before the list changes.
+    for (var i = 0; i < 40 && _runs.isNotEmpty; i++) {
+      await Future.delayed(const Duration(milliseconds: 50));
+    }
+    final int count;
+    if (replace) {
+      tasks
+        ..clear()
+        ..addAll(data.tasks.map(restoredTask));
+      history
+        ..clear()
+        ..addAll(data.history);
+      count = tasks.length;
+    } else {
+      final merged = mergeBackupTasks(tasks, data.tasks);
+      tasks
+        ..clear()
+        ..addAll(merged.tasks);
+      final seen = {for (final h in history) '${h.url}|${h.endedAt}'};
+      history.addAll(data.history.where((h) => seen.add('${h.url}|${h.endedAt}')));
+      count = merged.added;
+    }
+    final st = data.settings;
+    if (st.saveDir.isEmpty || !st.saveDir.startsWith('/')) st.saveDir = settings.saveDir;
+    // The update-check throttle is device-local state, not user data.
+    st.lastUpdateCheckMs = settings.lastUpdateCheckMs;
+    await updateSettings(st);
+    await store.saveTasks(tasks);
+    await store.saveHistory(history);
+    _dirty = false;
+    notify();
+    return count;
   }
 
   // ---------------------------------------------------------------- engine

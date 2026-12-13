@@ -118,6 +118,14 @@ class DownloadTask {
   // HLS
   int hlsTotal;
   int hlsDone;
+  /// v1.8.5: the variant playlist the user picked in the quality dialog
+  /// (absolute URL), so resume keeps downloading the same quality instead of
+  /// re-picking the best. Null = automatic (best muxed variant).
+  String? hlsVariantUrl;
+  /// Human label of the picked quality, e.g. `1920x1080 · 5.0 Mbps`.
+  String hlsQuality;
+  /// The picked variant needs a separate audio rendition (not merged).
+  bool hlsSeparateAudio;
   // Torrent
   String? torrentFile; // path of saved .torrent
   String? magnet;
@@ -168,6 +176,9 @@ class DownloadTask {
     this.peakSpeed = 0,
     this.hlsTotal = 0,
     this.hlsDone = 0,
+    this.hlsVariantUrl,
+    this.hlsQuality = '',
+    this.hlsSeparateAudio = false,
     this.torrentFile,
     this.magnet,
     List<int>? torrentSelected,
@@ -218,6 +229,9 @@ class DownloadTask {
         'peak': peakSpeed,
         'hlsTotal': hlsTotal,
         'hlsDone': hlsDone,
+        if (hlsVariantUrl != null) 'hlsVariant': hlsVariantUrl,
+        if (hlsQuality.isNotEmpty) 'hlsQuality': hlsQuality,
+        if (hlsSeparateAudio) 'hlsSepAudio': true,
         if (torrentFile != null) 'torrentFile': torrentFile,
         if (magnet != null) 'magnet': magnet,
         'torrentSelected': torrentSelected,
@@ -267,6 +281,9 @@ class DownloadTask {
       peakSpeed: j['peak'] ?? 0,
       hlsTotal: j['hlsTotal'] ?? 0,
       hlsDone: j['hlsDone'] ?? 0,
+      hlsVariantUrl: j['hlsVariant'],
+      hlsQuality: j['hlsQuality'] ?? '',
+      hlsSeparateAudio: j['hlsSepAudio'] == true,
       torrentFile: j['torrentFile'],
       magnet: j['magnet'],
       torrentSelected: List<int>.from(j['torrentSelected'] ?? []),
@@ -322,6 +339,9 @@ class AppSettings {
   String notifSoundName;
   bool notifVibrate;
   bool notifLockScreen;
+  /// v1.8.5: when the automatic update check last ran (ms since epoch,
+  /// 0 = never). Throttles the startup check to once a day.
+  int lastUpdateCheckMs;
 
   AppSettings({
     this.defaultThreads = 8,
@@ -346,6 +366,7 @@ class AppSettings {
     this.notifSoundName = '',
     this.notifVibrate = false,
     this.notifLockScreen = true,
+    this.lastUpdateCheckMs = 0,
   });
 
   Map<String, dynamic> toJson() => {
@@ -370,6 +391,7 @@ class AppSettings {
         'notifSoundName': notifSoundName,
         'notifVibrate': notifVibrate,
         'notifLock': notifLockScreen,
+        'lastUpdateCheck': lastUpdateCheckMs,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -398,6 +420,7 @@ class AppSettings {
         notifSoundName: j['notifSoundName'] ?? '',
         notifVibrate: j['notifVibrate'] ?? false,
         notifLockScreen: j['notifLock'] ?? true,
+        lastUpdateCheckMs: j['lastUpdateCheck'] ?? 0,
       );
 }
 
