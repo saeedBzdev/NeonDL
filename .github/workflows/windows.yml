@@ -1,10 +1,14 @@
 # NeonDL for Windows: release build + Inno Setup installer, uploaded as a
-# workflow artifact. Manual only (workflow_dispatch); no release is created.
+# workflow artifact. Runs manually (workflow_dispatch) or on a push to the
+# `windows` branch (workflow_dispatch needs the file on the default branch).
+# No tag trigger, no release is created.
 # WebView2 (in-app browser) ships with Windows 10/11 and is not bundled.
 name: Build Windows installer
 
 on:
   workflow_dispatch:
+  push:
+    branches: [windows]
 
 permissions:
   contents: read
