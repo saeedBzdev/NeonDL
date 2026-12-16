@@ -64,20 +64,50 @@ jobs:
           (Get-Item "$dir\NeonDL.exe").VersionInfo | Format-List ProductName, ProductVersion, FileVersion
 
       # Optional: launch the app once and capture the screen (UI preview).
-      - name: Screenshot of the running app
+      - name: Screenshots of the running app
         continue-on-error: true
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force -Path build\installer\shots | Out-Null
           $p = Start-Process -FilePath "build\windows\x64\runner\Release\NeonDL.exe" -PassThru
           Start-Sleep -Seconds 15
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          New-Item -ItemType Directory -Force -Path build\installer | Out-Null
-          $bmp.Save("build\installer\NeonDL-windows-screenshot.png", [System.Drawing.Imaging.ImageFormat]::Png)
-          Write-Host "Screen $($b.Width)x$($b.Height); app running: $(-not $p.HasExited)"
+          Add-Type @"
+          using System; using System.Runtime.InteropServices;
+          public static class U {
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+          }
+          "@
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("build\installer\shots\$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+          }
+          function Click($x, $y) {
+            [U]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200
+            [U]::mouse_event(2,0,0,0,0); [U]::mouse_event(4,0,0,0,0)
+          }
+          $p.Refresh(); [U]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+          Shot "1-downloads"
+          Copy-Item "build\installer\shots\1-downloads.png" "build\installer\NeonDL-windows-screenshot.png"
+          # add a public test file via clipboard (Ctrl+V adds a link)
+          Set-Clipboard -Value "https://ash-speed.hetzner.com/100MB.bin"
+          Click 640 300; Start-Sleep -Milliseconds 500
+          [System.Windows.Forms.SendKeys]::SendWait("^v"); Start-Sleep -Seconds 4
+          Shot "2-addlink"
+          [System.Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep -Seconds 6
+          Shot "3-downloading"
+          [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep -Milliseconds 500
+          Click 98 184; Start-Sleep -Seconds 8; Shot "4-browser"
+          Click 101 328; Start-Sleep -Seconds 3; Shot "5-analytics"
+          Click 98 376; Start-Sleep -Seconds 3; Shot "6-settings"
+          Click 95 232; Start-Sleep -Seconds 3; Shot "7-torrent"
+          Write-Host "app running: $(-not $p.HasExited)"
           if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
 
       - name: Inno Setup
@@ -117,4 +147,5 @@ jobs:
             build/installer/NeonDL-Setup-v${{ steps.ver.outputs.version }}-x64.exe
             build/installer/NeonDL-Setup-v${{ steps.ver.outputs.version }}-x64.exe.sha256
             build/installer/NeonDL-windows-screenshot.png
+            build/installer/shots/*.png
           if-no-files-found: error
