@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:webview_flutter/webview_flutter.dart';
+import 'dart:io';
 
 import '../core/links.dart';
 import '../services.dart';
 import 'add_sheet.dart';
 import 'theme.dart';
+import 'web_engine.dart';
+import '../win/desktop.dart';
 import '../l10n/l10n.dart';
 
 const _scanJs = r'''
@@ -34,7 +36,7 @@ class FoundFile {
 /// navigation state. Tabs stay alive while hidden (IndexedStack), so
 /// switching tabs never reloads the page.
 class _Tab {
-  late final WebViewController controller;
+  late final WebEngine controller;
   final addr = TextEditingController();
   final Map<String, FoundFile> found = {};
   String cookies = '';
@@ -62,7 +64,10 @@ class _BrowserPageState extends State<BrowserPage> {
 
   static const _maxTabs = 10;
 
-  bool get _available => WebViewPlatform.instance != null;
+  bool get _available => WebEngine.available && _runtimeOk;
+
+  /// Windows: false when the WebView2 runtime is missing (checked once).
+  bool _runtimeOk = true;
   _Tab get _tab => _tabs[_active];
 
   @override
@@ -71,6 +76,11 @@ class _BrowserPageState extends State<BrowserPage> {
     if (!_available) return;
     _newTab(initialUrl: widget.initialUrl, localFile: widget.localFile);
     _scan = Timer.periodic(const Duration(seconds: 4), (_) => _runScan());
+    if (Platform.isWindows) {
+      WebEngine.runtimeVersion().then((v) {
+        if (v == null && mounted) setState(() => _runtimeOk = false);
+      });
+    }
   }
 
   @override
@@ -84,29 +94,37 @@ class _BrowserPageState extends State<BrowserPage> {
 
   _Tab _newTab({String? initialUrl, String? localFile}) {
     final tab = _Tab();
-    final c = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..addJavaScriptChannel('NeonDL', onMessageReceived: (m) => _onJs(tab, m))
-      ..setNavigationDelegate(NavigationDelegate(
-        onNavigationRequest: (r) => _onNav(tab, r),
-        onPageStarted: (u) {
-          tab.started.add(u);
-          setState(() {
-            tab.page = u;
-            tab.addr.text = u;
-          });
-        },
-        onProgress: (p) => setState(() => tab.progress = p),
-        onPageFinished: (u) {
-          setState(() => tab.progress = 100);
-          _runScan();
-        },
-        onUrlChange: (ch) {
-          if (ch.url != null) setState(() => tab.addr.text = tab.page = ch.url!);
-        },
-      ));
+    final cb = WebEngineCallbacks()
+      ..onMessage = ((m) => _onJs(tab, m))
+      ..onNavigate = ((u) => _onNav(tab, u))
+      ..onPageStarted = (u) {
+        tab.started.add(u);
+        if (!mounted) return;
+        setState(() {
+          tab.page = u;
+          tab.addr.text = u;
+        });
+      }
+      ..onProgress = (p) {
+        if (mounted) setState(() => tab.progress = p);
+      }
+      ..onPageFinished = (u) {
+        if (!mounted) return;
+        setState(() => tab.progress = 100);
+        _runScan();
+      }
+      ..onUrlChange = (u) {
+        if (mounted) setState(() => tab.addr.text = tab.page = u);
+      }
+      // Windows: a download WebView2 started itself (Content-Disposition).
+      ..onDownload = (u, name) {
+        if (!mounted) return;
+        tab.found[u] = FoundFile(u, classify(name ?? u), tab.page);
+        _offer(tab, u);
+      };
+    final c = WebEngine.create(cb);
     tab.controller = c;
-    c.getUserAgent().then((v) => tab.ua = v ?? '');
+    c.userAgent().then((v) => tab.ua = v);
     _tabs.add(tab);
     _active = _tabs.length - 1;
     if (localFile != null) {
@@ -143,19 +161,19 @@ class _BrowserPageState extends State<BrowserPage> {
     // Stop the closed page (media, timers) and free its address field once
     // the frame without it is built.
     try {
-      closed.controller.loadHtmlString('<html></html>').catchError((_) {});
+      closed.controller.loadBlank().catchError((_) {});
     } catch (_) {}
     WidgetsBinding.instance.addPostFrameCallback((_) => closed.addr.dispose());
   }
 
   void _runScan() {
     if (_tabs.isEmpty) return;
-    _tab.controller.runJavaScript(_scanJs).catchError((_) {});
+    _tab.controller.runScript(_scanJs).catchError((_) {});
   }
 
-  void _onJs(_Tab tab, JavaScriptMessage m) {
+  void _onJs(_Tab tab, String message) {
     try {
-      final j = jsonDecode(m.message) as Map;
+      final j = jsonDecode(message) as Map;
       tab.cookies = (j['c'] ?? '') as String;
       var changed = false;
       for (final u in (j['u'] as List).cast<String>()) {
@@ -168,15 +186,17 @@ class _BrowserPageState extends State<BrowserPage> {
     } catch (_) {}
   }
 
-  NavigationDecision _onNav(_Tab tab, NavigationRequest r) {
-    final u = r.url;
+  /// true = let the page navigate, false = prevent (download / magnet).
+  bool _onNav(_Tab tab, String u) {
     if (u.startsWith('magnet:')) {
       tab.found[u] = FoundFile(u, LinkType.torrent, tab.page);
       _offer(tab, u);
-      return NavigationDecision.prevent;
+      return false;
     }
-    if (!(u.startsWith('http://') || u.startsWith('https://') || u.startsWith('file://'))) {
-      return NavigationDecision.prevent;
+    if (!(u.startsWith('http://') || u.startsWith('https://') || u.startsWith('file://') ||
+        // WebView2 reports these internal pages as navigations.
+        (Platform.isWindows && (u.startsWith('about:') || u.startsWith('data:'))))) {
+      return false;
     }
     final now = DateTime.now();
     // Android reports a download (Content-Disposition / non-page response) as a
@@ -187,13 +207,21 @@ class _BrowserPageState extends State<BrowserPage> {
     if (isDownloadable(u) && classify(u) != LinkType.image || repeated) {
       tab.found[u] = FoundFile(u, classify(u), tab.page);
       _offer(tab, u);
-      return NavigationDecision.prevent;
+      return false;
     }
-    return NavigationDecision.navigate;
+    return true;
   }
+
+  String _lastOffer = '';
+  DateTime _lastOfferAt = DateTime(2000);
 
   void _offer(_Tab tab, String url) {
     if (!mounted) return;
+    // Windows can report one download twice (URL check + WebView2 event).
+    final now = DateTime.now();
+    if (url == _lastOffer && now.difference(_lastOfferAt).inSeconds < 3) return;
+    _lastOffer = url;
+    _lastOfferAt = now;
     setState(() {});
     _download(tab, url);
   }
@@ -216,7 +244,7 @@ class _BrowserPageState extends State<BrowserPage> {
     if (!t.contains('://')) {
       t = t.contains('.') && !t.contains(' ') ? 'https://$t' : 'https://duckduckgo.com/?q=${Uri.encodeQueryComponent(t)}';
     }
-    tab.controller.loadRequest(Uri.parse(t));
+    tab.controller.loadUrl(t);
   }
 
   String _tabLabel(_Tab tab) {
@@ -259,7 +287,16 @@ class _BrowserPageState extends State<BrowserPage> {
   Widget build(BuildContext context) {
     final p = context.pal;
     if (!_available) {
-      return Center(child: Text(tr('مرورگر داخلی روی این پلتفرم در دسترس نیست'), style: TextStyle(color: p.muted)));
+      return Center(
+          child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+            !_runtimeOk
+                ? tr('مرورگر داخلی به Microsoft Edge WebView2 Runtime نیاز دارد؛ آن را از سایت مایکروسافت نصب کن.')
+                : tr('مرورگر داخلی روی این پلتفرم در دسترس نیست'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: p.muted)),
+      ));
     }
     final tab = _tab;
     final media = tab.found.values.where((f) => f.type != LinkType.image).length;
@@ -318,7 +355,10 @@ class _BrowserPageState extends State<BrowserPage> {
         child: Row(children: [
           widget.localFile != null || widget.initialUrl != null
               ? IconButton(onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.close_rounded))
-              : IconButton(onPressed: () => Scaffold.of(context).openDrawer(), icon: const Icon(Icons.menu_rounded)),
+              // Windows desktop layout: the sidebar replaces the drawer.
+              : useDesktopLayout(context)
+                  ? const SizedBox(width: 8)
+                  : IconButton(onPressed: () => Scaffold.of(context).openDrawer(), icon: const Icon(Icons.menu_rounded)),
           Expanded(
             child: TextField(
               key: ValueKey('addr-$_active'),
@@ -351,7 +391,7 @@ class _BrowserPageState extends State<BrowserPage> {
       Expanded(
         child: IndexedStack(
           index: _active,
-          children: [for (final t in _tabs) WebViewWidget(key: ValueKey(t), controller: t.controller)],
+          children: [for (final t in _tabs) t.controller.view(ValueKey(t))],
         ),
       ),
       Container(

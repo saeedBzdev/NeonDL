@@ -27,6 +27,8 @@ import 'theme.dart';
 import 'torrent_page.dart';
 import 'update_check_ui.dart';
 import '../l10n/l10n.dart';
+import '../win/desktop.dart';
+import 'desktop_shell.dart';
 
 enum Section { downloads, browser, torrent, remote, extractor, archive, analytics, settings, help, about }
 
@@ -304,9 +306,22 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         Section.about => const AboutPage(),
       };
 
+  /// Ctrl+V on Windows (outside text fields): add the copied link.
+  void onPasteShortcut() => _onAddRequest();
+
   @override
   Widget build(BuildContext context) {
     final info = sectionInfo[_section]!;
+    if (useDesktopLayout(context)) {
+      // Windows, wide window: sidebar + main area (desktop_shell.dart).
+      return DesktopShell(
+        services: s,
+        section: _section,
+        onSection: go,
+        onPaste: onPasteShortcut,
+        child: _body(),
+      );
+    }
     return PopScope(
       canPop: _section == Section.downloads,
       onPopInvokedWithResult: (did, _) {

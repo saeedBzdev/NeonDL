@@ -485,4 +485,10 @@ const Map<String, List<String>> kTranslations = {
   'کیفیت نامشخص': ['Unknown quality', 'جودة غير معروفة', '未知质量'],
   'صدای جدا دارد؛ ویدیو بدون صدا ذخیره می‌شود': ['Separate audio track; the video will be saved without sound', 'مسار صوتي منفصل؛ سيُحفظ الفيديو بدون صوت', '独立音轨；视频将无声保存'],
   'بررسی آپدیت': ['Check for updates', 'التحقق من التحديثات', '检查更新'],
+  'انتخاب پوشه…': ['Choose folder…', 'اختيار مجلد…', '选择文件夹…'],
+  'زمان باقی': ['Time left', 'الوقت المتبقي', '剩余时间'],
+  'سرعت': ['Speed', 'السرعة', '速度'],
+  'وضعیت': ['Status', 'الحالة', '状态'],
+  'نمایش در پوشه': ['Show in folder', 'إظهار في المجلد', '在文件夹中显示'],
+  'مرورگر داخلی به Microsoft Edge WebView2 Runtime نیاز دارد؛ آن را از سایت مایکروسافت نصب کن.': ['The in-app browser needs the Microsoft Edge WebView2 Runtime; install it from Microsoft\'s website.', 'يحتاج المتصفح الداخلي إلى Microsoft Edge WebView2 Runtime؛ ثبّته من موقع مايكروسوفت.', '内置浏览器需要 Microsoft Edge WebView2 Runtime，请从微软官网安装。'],
 };

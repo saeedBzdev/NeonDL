@@ -161,6 +161,12 @@ class _TaskSheetState extends State<_TaskSheet> {
               onPressed: () => openTaskFile(context, widget.services, t),
               icon: const Icon(Icons.open_in_new_rounded),
               label: Text(tr('باز کردن'))),
+        if (widget.services.isWindows)
+          OutlinedButton.icon(
+              key: const ValueKey('sheet-folder'),
+              onPressed: () => widget.services.showInFolder(taskFilePath(t)),
+              icon: const Icon(Icons.folder_open_rounded),
+              label: Text(tr('نمایش در پوشه'))),
         OutlinedButton.icon(onPressed: () => showQr(context, t.magnet ?? t.url), icon: const Icon(Icons.qr_code_2_rounded), label: const Text('QR Code')),
         OutlinedButton.icon(
             onPressed: () {

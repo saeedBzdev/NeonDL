@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'file_open.dart';
@@ -14,6 +16,7 @@ import 'home.dart';
 import 'task_sheet.dart';
 import 'theme.dart';
 import '../l10n/l10n.dart';
+import '../win/desktop.dart';
 
 enum _Filter { all, active, done, failed }
 
@@ -270,6 +273,8 @@ class DownloadsPageState extends State<DownloadsPage> {
         // time filters must not be paused, resumed or deleted by the bar.
         final visible = {for (final t in list) t.id};
         _sel.removeWhere((id) => !visible.contains(id));
+        // Windows, wide window: toolbar + table + wide glass dock.
+        if (useDesktopLayout(context)) return _desktopBody(list);
         return Stack(children: [
           Column(children: [
             _header(),
@@ -319,8 +324,11 @@ class DownloadsPageState extends State<DownloadsPage> {
   }
 
   /// Floating liquid-glass dock: two filter tabs on each side of a central +.
-  Widget _dock() {
+  /// The floating filter dock. [wideWidth] (Windows desktop layout) makes it
+  /// that wide and taller, with icon + label side by side and a glass +.
+  Widget _dock({double? wideWidth}) {
     final p = context.pal;
+    final wide = wideWidth != null;
     Widget tab(_Filter f, IconData icon, IconData sel, String label) {
       final on = _filter == f;
       final c = on ? p.accent : p.text.withValues(alpha: .78);
@@ -335,12 +343,32 @@ class DownloadsPageState extends State<DownloadsPage> {
             onTap: () => setState(() => _filter = f),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 220),
+              height: wide ? 58 : null,
               margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(22),
                 color: on ? p.accent.withValues(alpha: p.dark ? .16 : .14) : Colors.transparent,
               ),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              child: wide
+                  ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Badge(
+                        isLabelVisible: n > 0 && f != _Filter.all && f != _Filter.done,
+                        backgroundColor: f == _Filter.failed ? Neon.red : p.accent,
+                        textColor: f == _Filter.failed ? Colors.white : p.onAccent,
+                        label: Text(fa(n), style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800)),
+                        child: Icon(on ? sel : icon, color: c, size: 24),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(label,
+                              maxLines: 1,
+                              style: TextStyle(fontSize: 13.5, height: 1.2, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: c)),
+                        ),
+                      ),
+                    ])
+                  : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Badge(
                   isLabelVisible: n > 0 && f != _Filter.all && f != _Filter.done,
                   backgroundColor: f == _Filter.failed ? Neon.red : p.accent,
@@ -362,7 +390,7 @@ class DownloadsPageState extends State<DownloadsPage> {
       );
     }
 
-    final plus = Padding(
+    final plus = wide ? _glassPlus() : Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Tooltip(
         message: tr('دانلود جدید'),
@@ -387,9 +415,9 @@ class DownloadsPageState extends State<DownloadsPage> {
       ),
     );
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 460),
+      constraints: BoxConstraints(maxWidth: wide ? wideWidth : 460),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: EdgeInsets.symmetric(horizontal: wide ? 0 : 14),
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(36),
@@ -402,7 +430,7 @@ class DownloadsPageState extends State<DownloadsPage> {
             tint: p.dark ? const Color(0xFF1B2140).withValues(alpha: p.glass ? .30 : .55) : Colors.white.withValues(alpha: .62),
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             child: SizedBox(
-              height: 66,
+              height: wide ? 76 : 66,
               child: Material(
                 type: MaterialType.transparency,
                 child: Row(children: [
@@ -412,6 +440,224 @@ class DownloadsPageState extends State<DownloadsPage> {
                   tab(_Filter.done, Icons.task_alt_outlined, Icons.task_alt_rounded, tr('کامل‌شده')),
                   tab(_Filter.failed, Icons.error_outline_rounded, Icons.error_rounded, tr('ناموفق')),
                 ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------ Windows desktop
+  /// Desktop layout of the Downloads section (Windows, wide window): toolbar
+  /// (search, filter, Resume all / Pause all), a column table of downloads
+  /// and the wide liquid-glass dock floating over the bottom of the list.
+  Widget _desktopBody(List<DownloadTask> list) {
+    return LayoutBuilder(builder: (context, box) {
+      final dockW = (box.maxWidth * .6).clamp(560.0, 820.0).clamp(0.0, box.maxWidth - 32).toDouble();
+      return Stack(children: [
+        Column(children: [
+          _desktopToolbar(),
+          _notifWarning(),
+          if (_filtersActive) _activeFiltersRow(),
+          if (_sel.isNotEmpty) _selectionBar(),
+          if (list.isNotEmpty) _tableHeader(),
+          Expanded(
+            child: list.isEmpty
+                ? (s.manager.tasks.isNotEmpty && (_filtersActive || _query.isNotEmpty) ? _noMatch() : _empty())
+                : ListView.builder(
+                    key: const ValueKey('desktop-list'),
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, kDockClearance),
+                    itemCount: list.length,
+                    itemBuilder: (c, i) {
+                      final t = list[i];
+                      return DesktopTaskRow(
+                        key: ValueKey('row-${t.id}'),
+                        task: t,
+                        services: s,
+                        selected: _sel.contains(t.id),
+                        selecting: _sel.isNotEmpty,
+                        onTap: () => _sel.isNotEmpty ? setState(() => _toggle(t.id)) : showTaskSheet(context, s, t),
+                        onDoubleTap: () {
+                          if (_sel.isNotEmpty) return;
+                          if (t.status == TaskStatus.completed) {
+                            openTaskFile(context, s, t);
+                          } else {
+                            showTaskSheet(context, s, t);
+                          }
+                        },
+                        onLongPress: () => _sel.isNotEmpty ? setState(() => _toggle(t.id)) : _contextMenu(t),
+                        onSecondary: (pos) => _contextMenu(t, at: pos),
+                      );
+                    },
+                  ),
+          ),
+        ]),
+        PositionedDirectional(
+          start: 0,
+          end: 0,
+          bottom: 16,
+          child: Center(child: _dock(wideWidth: dockW)),
+        ),
+      ]);
+    });
+  }
+
+  Widget _desktopToolbar() {
+    final p = context.pal;
+    final m = s.manager;
+    OutlineInputBorder border(Color c) => OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+      child: Row(children: [
+        Expanded(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: SizedBox(
+              height: 44,
+              child: TextField(
+                key: const ValueKey('desktop-search'),
+                controller: _searchCtrl,
+                textInputAction: TextInputAction.search,
+                onChanged: (v) => setState(() => _query = v.trim()),
+                style: const TextStyle(fontSize: 13.5),
+                decoration: InputDecoration(
+                  hintText: tr('جستجو در دانلودها…'),
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () => setState(() {
+                            _searchCtrl.clear();
+                            _query = '';
+                          }),
+                        ),
+                  filled: true,
+                  fillColor: p.card,
+                  isDense: true,
+                  border: border(p.line),
+                  enabledBorder: border(p.line),
+                  focusedBorder: border(p.accent),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        IconButton(
+            key: const ValueKey('desktop-filter'),
+            tooltip: tr('فیلتر'),
+            onPressed: _openFilterPanel,
+            icon: Icon(Icons.filter_list_rounded, color: _filtersActive ? p.accent : null)),
+        IconButton(
+            tooltip: tr('استخراج لینک'),
+            onPressed: () => widget.onNavigate(Section.extractor),
+            icon: const Icon(Icons.travel_explore_rounded)),
+        const Spacer(),
+        OutlinedButton.icon(
+          key: const ValueKey('desktop-resume-all'),
+          onPressed: m.resumeAll,
+          icon: const Icon(Icons.play_arrow_rounded, size: 19),
+          label: Text(tr('ادامه همه')),
+          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton.icon(
+          key: const ValueKey('desktop-pause-all'),
+          onPressed: m.pauseAll,
+          icon: const Icon(Icons.pause_rounded, size: 19),
+          label: Text(tr('توقف همه')),
+          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+        ),
+      ]),
+    );
+  }
+
+  Widget _tableHeader() {
+    final p = context.pal;
+    final st = TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.muted);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.line))),
+      child: Row(children: [
+        const SizedBox(width: kRowLead),
+        Expanded(child: Text(tr('نام فایل'), style: st)),
+        SizedBox(width: kColSize, child: Text(tr('حجم'), style: st)),
+        SizedBox(width: kColSpeed, child: Text(tr('سرعت'), style: st)),
+        SizedBox(width: kColEta, child: Text(tr('زمان باقی'), style: st)),
+        SizedBox(width: kColStatus, child: Text(tr('وضعیت'), style: st)),
+      ]),
+    );
+  }
+
+  /// Centre + of the wide dock: a liquid-glass circle (frosted, translucent,
+  /// top highlight + light rim) instead of the solid accent fill.
+  Widget _glassPlus() {
+    final p = context.pal;
+    final dark = p.dark;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Tooltip(
+        message: tr('دانلود جدید'),
+        child: GestureDetector(
+          key: const ValueKey('dock-add'),
+          onTap: () => showAddSheet(context, s),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(color: p.accent.withValues(alpha: .35), blurRadius: 22, offset: const Offset(0, 4)),
+                  BoxShadow(color: Colors.black.withValues(alpha: dark ? .30 : .10), blurRadius: 12, offset: const Offset(0, 6)),
+                ],
+              ),
+              child: ClipOval(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      // Translucent body with a faint accent tint.
+                      color: Color.lerp(Colors.white, p.accent, .25)!.withValues(alpha: dark ? .14 : .40),
+                      border: Border.all(color: Colors.white.withValues(alpha: dark ? .45 : .85), width: 1.4),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white.withValues(alpha: dark ? .32 : .70),
+                          Colors.white.withValues(alpha: dark ? .06 : .18),
+                          p.accent.withValues(alpha: dark ? .16 : .14),
+                        ],
+                        stops: const [0, .5, 1],
+                      ),
+                    ),
+                    child: Stack(alignment: Alignment.center, children: [
+                      // Specular highlight near the top rim.
+                      Positioned(
+                        top: 5,
+                        child: Container(
+                          width: 38,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            borderRadius: const BorderRadius.all(Radius.elliptical(19, 9)),
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Colors.white.withValues(alpha: dark ? .30 : .65), Colors.white.withValues(alpha: 0)],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Icon(Icons.add_rounded, size: 34, color: dark ? Colors.white : p.accent),
+                    ]),
+                  ),
+                ),
               ),
             ),
           ),
@@ -656,9 +902,48 @@ class DownloadsPageState extends State<DownloadsPage> {
 
   /// Long-press menu of a download (v1.8): Select, Refresh link (unfinished),
   /// Pause / Resume, Details, Copy link, Delete.
-  Future<void> _contextMenu(DownloadTask t) async {
+  /// Entries of the item menu: (id, icon, label, colour).
+  List<(String, IconData, String, Color?)> _ctxEntries(DownloadTask t) => [
+        ('select', Icons.check_circle_outline_rounded, tr('انتخاب'), null),
+        if (t.status != TaskStatus.completed) ('refresh', Icons.link_rounded, tr('تازه‌سازی لینک'), t.linkExpired ? Neon.yellow : null),
+        if (t.isActive || t.status == TaskStatus.queued || t.status == TaskStatus.waiting || t.status == TaskStatus.scheduled)
+          ('pause', Icons.pause_rounded, tr('مکث'), null),
+        if (t.status == TaskStatus.paused) ('resume', Icons.play_arrow_rounded, tr('ادامه'), null),
+        if (t.status == TaskStatus.failed) ('retry', Icons.refresh_rounded, tr('تلاش دوباره'), null),
+        // Windows: open the file / show it in Explorer.
+        if (s.isWindows && t.status == TaskStatus.completed) ('open', Icons.open_in_new_rounded, tr('باز کردن'), null),
+        if (s.isWindows && t.status == TaskStatus.completed) ('folder', Icons.folder_open_rounded, tr('نمایش در پوشه'), null),
+        ('details', Icons.info_outline_rounded, tr('جزئیات'), null),
+        ('copy', Icons.copy_rounded, tr('کپی لینک'), null),
+        ('delete', Icons.delete_outline_rounded, tr('حذف'), Neon.red),
+      ];
+
+  /// Item menu. [at] (global position) shows it as a desktop popup menu at
+  /// the pointer (right-click on Windows); otherwise the Android bottom sheet.
+  Future<void> _contextMenu(DownloadTask t, {Offset? at}) async {
     final m = s.manager;
-    final act = await showModalBottomSheet<String>(
+    final String? act;
+    if (at != null) {
+      final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+      act = await showMenu<String>(
+        context: context,
+        position: RelativeRect.fromRect(at & const Size(1, 1), Offset.zero & overlay.size),
+        items: [
+          for (final (id, icon, label, color) in _ctxEntries(t))
+            PopupMenuItem<String>(
+              key: ValueKey('ctx-$id'),
+              value: id,
+              height: 40,
+              child: Row(children: [
+                Icon(icon, size: 19, color: color),
+                const SizedBox(width: 12),
+                Text(label, style: TextStyle(color: color)),
+              ]),
+            ),
+        ],
+      );
+    } else {
+      act = await showModalBottomSheet<String>(
       context: context,
       useSafeArea: true,
       builder: (c) {
@@ -673,21 +958,17 @@ class DownloadsPageState extends State<DownloadsPage> {
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
             child: Text(t.fileName, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
           ),
-          item('select', Icons.check_circle_outline_rounded, tr('انتخاب')),
-          if (t.status != TaskStatus.completed)
-            item('refresh', Icons.link_rounded, tr('تازه‌سازی لینک'), color: t.linkExpired ? Neon.yellow : null),
-          if (t.isActive || t.status == TaskStatus.queued || t.status == TaskStatus.waiting || t.status == TaskStatus.scheduled)
-            item('pause', Icons.pause_rounded, tr('مکث')),
-          if (t.status == TaskStatus.paused) item('resume', Icons.play_arrow_rounded, tr('ادامه')),
-          if (t.status == TaskStatus.failed) item('retry', Icons.refresh_rounded, tr('تلاش دوباره')),
-          item('details', Icons.info_outline_rounded, tr('جزئیات')),
-          item('copy', Icons.copy_rounded, tr('کپی لینک')),
-          item('delete', Icons.delete_outline_rounded, tr('حذف'), color: Neon.red),
+          for (final (id, icon, label, color) in _ctxEntries(t)) item(id, icon, label, color: color),
         ]);
       },
     );
+    }
     if (!mounted || act == null) return;
     switch (act) {
+      case 'open':
+        await openTaskFile(context, s, t);
+      case 'folder':
+        await s.showInFolder(taskFilePath(t));
       case 'select':
         setState(() => _toggle(t.id));
       case 'refresh':
@@ -969,6 +1250,185 @@ class TaskCard extends StatelessWidget {
             icon: const Icon(Icons.open_in_new_rounded, color: Neon.green));
       default:
         return const SizedBox(width: 48, child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))));
+    }
+  }
+}
+
+// ------------------------------------------------------------ Windows desktop rows
+/// Column widths of the desktop download table.
+const double kRowLead = 48, kColSize = 150, kColSpeed = 110, kColEta = 96, kColStatus = 150;
+
+/// One download as a desktop table row: action button, name + progress bar,
+/// size, speed, time left, status. Hover highlights it; right-click opens the
+/// item menu at the pointer; double-click opens a finished file.
+class DesktopTaskRow extends StatefulWidget {
+  final DownloadTask task;
+  final Services services;
+  final bool selected, selecting;
+  final VoidCallback onTap, onDoubleTap, onLongPress;
+  final void Function(Offset globalPosition) onSecondary;
+  const DesktopTaskRow({
+    super.key,
+    required this.task,
+    required this.services,
+    required this.selected,
+    required this.selecting,
+    required this.onTap,
+    required this.onDoubleTap,
+    required this.onLongPress,
+    required this.onSecondary,
+  });
+
+  @override
+  State<DesktopTaskRow> createState() => _DesktopTaskRowState();
+}
+
+class _DesktopTaskRowState extends State<DesktopTaskRow> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.task;
+    final p = context.pal;
+    final m = widget.services.manager;
+    final c0 = colorForTask(t);
+    final c = c0 == Neon.cyan ? p.accent : (c0 == Neon.muted ? p.muted : c0);
+    final running = t.status == TaskStatus.downloading;
+    final size = t.totalBytes > 0
+        ? (t.status == TaskStatus.completed ? sz(t.totalBytes) : '${sz(t.downloadedBytes)} / ${sz(t.totalBytes)}')
+        : (t.downloadedBytes > 0 ? sz(t.downloadedBytes) : '—');
+    final speed = running && t.speed > 0 ? sp(t.speed) : '—';
+    final eta = running && t.eta >= 0 ? du(t.eta) : '—';
+    var status = statusFa(t, networkBlocked: m.networkBlocked);
+    if (t.totalBytes > 0 && t.status != TaskStatus.completed) status = '$status ${fa((t.progress * 100).toStringAsFixed(0))}$pct';
+    final cell = TextStyle(fontSize: 12.5, color: p.text.withValues(alpha: .85));
+    final bg = widget.selected
+        ? p.accent.withValues(alpha: p.dark ? .16 : .12)
+        : (_hover ? p.text.withValues(alpha: p.dark ? .06 : .05) : Colors.transparent);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onSecondaryTapUp: (d) => widget.onSecondary(d.globalPosition),
+        onDoubleTap: widget.onDoubleTap,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: widget.onTap,
+            onLongPress: widget.onLongPress,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              margin: const EdgeInsets.symmetric(vertical: 2),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: widget.selected ? p.accent.withValues(alpha: .5) : Colors.transparent),
+              ),
+              child: Row(children: [
+                SizedBox(
+                  width: kRowLead,
+                  child: widget.selecting
+                      ? Icon(widget.selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                          color: widget.selected ? Neon.cyan : p.muted)
+                      : _action(context, c),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 16),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Row(children: [
+                        Flexible(
+                          child: Text(t.fileName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: p.text)),
+                        ),
+                        if (t.hashOk == true)
+                          const Padding(
+                              padding: EdgeInsetsDirectional.only(start: 6), child: Icon(Icons.verified_rounded, size: 14, color: Neon.green)),
+                      ]),
+                      const SizedBox(height: 7),
+                      TaskProgressBar(t.progress,
+                          parts: t.status == TaskStatus.completed ? null : partProgress(t, live: m.livePositions(t.id)),
+                          color: c,
+                          indeterminate: running && t.totalBytes <= 0 || t.status == TaskStatus.merging),
+                    ]),
+                  ),
+                ),
+                // Numbers read left-to-right even in RTL ("3.5 / 5.7 GB").
+                SizedBox(width: kColSize, child: _ltrCell(fa(size), cell)),
+                SizedBox(width: kColSpeed, child: _ltrCell(speed, cell)),
+                SizedBox(width: kColEta, child: _ltrCell(eta, cell)),
+                SizedBox(
+                  width: kColStatus,
+                  child: Tooltip(
+                    message: t.error ?? '',
+                    child: Text(status,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static Widget _ltrCell(String text, TextStyle style) => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(text,
+            textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+      );
+
+  Widget _action(BuildContext context, Color c) {
+    final t = widget.task;
+    final s = widget.services;
+    final m = s.manager;
+    Widget btn(IconData icon, Color color, VoidCallback onTap, String tip, [Key? key]) => Tooltip(
+          message: tip,
+          child: InkWell(
+            key: key,
+            borderRadius: BorderRadius.circular(10),
+            onTap: onTap,
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: .14),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: color.withValues(alpha: .35)),
+              ),
+              child: Icon(icon, size: 19, color: color),
+            ),
+          ),
+        );
+    switch (t.status) {
+      case TaskStatus.downloading:
+      case TaskStatus.queued:
+      case TaskStatus.waiting:
+      case TaskStatus.scheduled:
+        return Align(alignment: AlignmentDirectional.centerStart, child: btn(Icons.pause_rounded, Neon.orange, () => m.pause(t.id), tr('مکث')));
+      case TaskStatus.paused:
+        return Align(alignment: AlignmentDirectional.centerStart, child: btn(Icons.play_arrow_rounded, Neon.green, () => m.resume(t.id), tr('ادامه')));
+      case TaskStatus.failed:
+        if (t.linkExpired) {
+          return Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: btn(Icons.link_rounded, Neon.yellow, () => showRefreshLinkSheet(context, s, t), tr('تازه‌سازی لینک'), ValueKey('refresh-${t.id}')));
+        }
+        return Align(alignment: AlignmentDirectional.centerStart, child: btn(Icons.refresh_rounded, Neon.cyan, () => m.retry(t.id), tr('تلاش دوباره')));
+      case TaskStatus.completed:
+        return Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: btn(Icons.open_in_new_rounded, Neon.green, () => openTaskFile(context, s, t), tr('باز کردن'), ValueKey('open-${t.id}')));
+      default:
+        return const Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)));
     }
   }
 }

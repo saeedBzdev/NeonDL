@@ -56,6 +56,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _saveNotif() async {
     await _save();
     await widget.services.notifications?.applyNotifSettings(st);
+    widget.services.winNotifications?.applySettings(st);
   }
 
   Future<void> _pickSound() async {
@@ -322,6 +323,9 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
+    // Windows: no Android storage permission / battery / vibration /
+    // lock-screen / per-network options; the save folder has a picker.
+    final win = widget.services.isWindows;
     Widget group(List<Widget> children) => GroupCard(children);
     Widget sliderRow(String label, IconData icon, Color c, double v, double min, double max, ValueChanged<double> on) => Row(children: [
           NeonTile(icon, c, size: 36),
@@ -397,6 +401,22 @@ class _SettingsPageState extends State<SettingsPage> {
           onSubmitted: (_) => _save(),
           decoration: InputDecoration(labelText: tr('پوشه‌ی ذخیره'), prefixIcon: Icon(Icons.folder_rounded)),
         ),
+        if (win)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: const ValueKey('pick-folder'),
+              onPressed: () async {
+                final d = await widget.services.pickFolder(initial: st.saveDir);
+                if (d == null || !mounted) return;
+                _dir.text = d;
+                await _save();
+              },
+              icon: const Icon(Icons.folder_open_rounded),
+              label: Text(tr('انتخاب پوشه…')),
+            ),
+          ),
+        if (!win)
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(
@@ -444,6 +464,7 @@ class _SettingsPageState extends State<SettingsPage> {
           title: Text(tr('صدای پایان دانلود')),
           subtitle: Text(tr('پخش صدا هنگام تمام شدن دانلود'), style: TextStyle(color: p.muted, fontSize: 12)),
         ),
+        if (!win)
         ListTile(
           key: const ValueKey('notif-sound-pick'),
           contentPadding: EdgeInsets.zero,
@@ -466,6 +487,7 @@ class _SettingsPageState extends State<SettingsPage> {
           enabled: st.notifSound,
           onTap: st.notifSound ? _pickSound : null,
         ),
+        if (!win)
         SwitchListTile(
           key: const ValueKey('notif-vibrate'),
           contentPadding: EdgeInsets.zero,
@@ -477,6 +499,7 @@ class _SettingsPageState extends State<SettingsPage> {
           },
           title: Text(tr('لرزش پایان دانلود')),
         ),
+        if (!win)
         SwitchListTile(
           key: const ValueKey('notif-lockscreen'),
           contentPadding: EdgeInsets.zero,
@@ -511,7 +534,8 @@ class _SettingsPageState extends State<SettingsPage> {
         ]),
         const SizedBox(height: 8),
       ]),
-      SectionTitle(tr('شبکه')),
+      if (!win) SectionTitle(tr('شبکه')),
+      if (!win)
       group([
         const SizedBox(height: 8),
         SegmentedButton<NetworkMode>(
@@ -615,6 +639,7 @@ class _SettingsPageState extends State<SettingsPage> {
           onChanged: (_) => _uaDebounce(),
         ),
         const SizedBox(height: 6),
+        if (!win)
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const NeonTile(Icons.battery_saver_rounded, Neon.green, size: 36),
@@ -622,6 +647,7 @@ class _SettingsPageState extends State<SettingsPage> {
           subtitle: Text(tr('برای جلوگیری از قطع دانلود در پس‌زمینه (مخصوصاً شیائومی)'), style: TextStyle(color: p.muted, fontSize: 12)),
           onTap: widget.services.requestIgnoreBattery,
         ),
+        if (!win)
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const NeonTile(Icons.rocket_launch_rounded, Neon.orange, size: 36),

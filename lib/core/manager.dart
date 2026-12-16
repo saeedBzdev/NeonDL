@@ -4,6 +4,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:path/path.dart' as pth;
+
 import 'analytics.dart';
 import 'backup.dart';
 import 'checksum.dart';
@@ -482,7 +484,11 @@ class DownloadManager extends Notifier {
       count = merged.added;
     }
     final st = data.settings;
-    if (st.saveDir.isEmpty || !st.saveDir.startsWith('/')) st.saveDir = settings.saveDir;
+    // A backup from another device/OS (Android path on Windows or the other way
+    // round) keeps this device's folder.
+    if (st.saveDir.isEmpty || !pth.isAbsolute(st.saveDir) || (Platform.isWindows && st.saveDir.startsWith('/'))) {
+      st.saveDir = settings.saveDir;
+    }
     // The update-check throttle is device-local state, not user data.
     st.lastUpdateCheckMs = settings.lastUpdateCheckMs;
     await updateSettings(st);
