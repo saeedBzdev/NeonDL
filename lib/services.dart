@@ -186,6 +186,8 @@ class Services {
       // Home-screen widget + Quick Settings tile (v1.8): state is pushed over
       // `neondl/notify`, which lives in NeonApp and works without the UI.
       widgetBridge = HomeWidgetBridge(manager)..start();
+      // v1.9: keep the native floating-window switch in step with the setting.
+      unawaited(setOverlay(manager.settings.overlay));
     }
   }
 
@@ -395,6 +397,86 @@ class Services {
     } catch (_) {
       return null;
     }
+  }
+
+  // ------------------------------------------------------------ v1.9 floating window
+  /// True when NeonDL may draw over other apps (SYSTEM_ALERT_WINDOW).
+  Future<bool> canDrawOverlays() async {
+    if (!isAndroid) return false;
+    try {
+      return await _ch.invokeMethod<bool>('overlayCanDraw') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens the system "Display over other apps" page for NeonDL.
+  Future<void> requestOverlayPermission() async {
+    if (!isAndroid) return;
+    try {
+      await _ch.invokeMethod('overlayRequest');
+    } catch (_) {}
+  }
+
+  /// Turns the floating window on/off on the native side. Uses the
+  /// process-wide `neondl/notify` channel (NeonApp), so it also works at
+  /// startup before / without the activity.
+  Future<void> setOverlay(bool enabled) async {
+    if (!isAndroid) return;
+    try {
+      await const MethodChannel('neondl/notify').invokeMethod('overlaySet', {'enabled': enabled});
+    } catch (_) {}
+    widgetBridge?.pushNow();
+  }
+
+  // ------------------------------------------------------------ v1.9 browser (native WebView)
+  /// Sends the ad block host list to the native WebView filter.
+  Future<void> adblockSetHosts(List<String> hosts) async {
+    if (!isAndroid) return;
+    try {
+      await _ch.invokeMethod('adblockHosts', {'hosts': hosts});
+    } catch (_) {}
+  }
+
+  /// Installs the native ad filter on a tab's WebView. True when active.
+  Future<bool> browserAttach(int id, {required bool adblock}) async {
+    if (!isAndroid) return false;
+    try {
+      return await _ch.invokeMethod<bool>('browserAttach', {'id': id, 'adblock': adblock}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> browserDesktop(int id, bool desktop) async {
+    if (!isAndroid) return;
+    try {
+      await _ch.invokeMethod('browserDesktop', {'id': id, 'desktop': desktop});
+    } catch (_) {}
+  }
+
+  /// Requests blocked natively on a tab since its page started.
+  Future<int> adblockCount(int id) async {
+    if (!isAndroid) return 0;
+    try {
+      return await _ch.invokeMethod<int>('adblockCount', {'id': id}) ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<void> adblockReset(int id) async {
+    if (!isAndroid) return;
+    try {
+      await _ch.invokeMethod('adblockReset', {'id': id});
+    } catch (_) {}
+  }
+
+  Future<void> browserDetach(int id) async {
+    if (!isAndroid) return;
+    try {
+      await _ch.invokeMethod('browserDetach', {'id': id});
+    } catch (_) {}
   }
 
   // ------------------------------------------------------------ remote server

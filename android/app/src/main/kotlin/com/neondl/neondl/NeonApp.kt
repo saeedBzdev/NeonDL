@@ -1,6 +1,8 @@
 package com.neondl.neondl
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.embedding.engine.dart.DartExecutor
@@ -27,6 +29,21 @@ class NeonApp : Application() {
         // A widget / tile snapshot that still says "running" belongs to a dead process.
         WidgetState.markProcessStart(this)
         ensureEngine()
+        // v1.9: the floating window shows only while no app screen is visible.
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            private var started = 0
+            override fun onActivityStarted(a: Activity) { started++; OverlayController.setAppVisible(this@NeonApp, true) }
+            override fun onActivityStopped(a: Activity) {
+                started = (started - 1).coerceAtLeast(0)
+                if (started == 0) OverlayController.setAppVisible(this@NeonApp, false)
+            }
+            override fun onActivityCreated(a: Activity, b: Bundle?) {}
+            override fun onActivityResumed(a: Activity) {}
+            override fun onActivityPaused(a: Activity) {}
+            override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {}
+            override fun onActivityDestroyed(a: Activity) {}
+        })
+        OverlayController.update(this)
     }
 
     fun ensureEngine(): FlutterEngine {
@@ -82,6 +99,11 @@ class NeonApp : Application() {
                     "enabled" -> result.success(Notifs.enabled(this))
                     // v1.8: home-screen widget + Quick Settings tile snapshot (lib/widget_bridge.dart).
                     "widget" -> { WidgetState.save(this, call.argument<String>("json") ?: "{}"); result.success(true) }
+                    // v1.9: floating window switch (Settings / startup sync).
+                    "overlaySet" -> {
+                        OverlayController.setEnabled(this, call.argument<Boolean>("enabled") ?: false)
+                        result.success(OverlayController.canDraw(this))
+                    }
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) {

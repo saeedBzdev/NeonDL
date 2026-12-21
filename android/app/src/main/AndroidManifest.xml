@@ -17,6 +17,8 @@
         tools:ignore="ScopedStorage" />
     <!-- Opening a downloaded .apk hands it to the system package installer (Android 8+). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- v1.9: optional floating window over other apps (asked only when turned on in Settings). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application
         android:label="NeonDL"

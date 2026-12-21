@@ -135,14 +135,32 @@ class HttpDownloader {
   final SpeedMeter meter;
   final ProgressCb onProgress;
   final int maxRetries;
+  /// v1.9 slow-part rescue: a free connection takes over the tail of a part
+  /// whose connection is far behind (Settings → Download, default on).
+  final bool rescueSlow;
   bool _stopped = false;
   late HttpClient _client;
   final Map<Segment, int> _live = {};
   final Set<Segment> _assigned = {};
+  // v1.9: per-part speed (sliding window) and when the part's current
+  // connection started, for the slow-part rescue.
+  final Map<Segment, SpeedMeter> _segMeter = {};
+  final Map<Segment, int> _segSince = {};
   int _nonResumableLive = 0;
 
+  /// How many slow-part rescues happened in this run (tests / diagnostics).
+  int rescues = 0;
+
+  /// A part's speed counts for the rescue only after this long.
+  static const int rescueWarmupMs = 2000;
+
   HttpDownloader(this.task,
-      {this.proxy, required this.limiter, required this.meter, required this.onProgress, this.maxRetries = 5});
+      {this.proxy,
+      required this.limiter,
+      required this.meter,
+      required this.onProgress,
+      this.maxRetries = 5,
+      this.rescueSlow = true});
 
   String get partPath => '${task.filePath}.ndl';
 
@@ -276,6 +294,8 @@ class HttpDownloader {
       task.parts = task.segments.length;
       _live.clear();
       _assigned.clear();
+      _segMeter.clear();
+      _segSince.clear();
       return _runSegmented();
     }
     if (!_stopped && task.segments.any((s) => !s.complete)) {
@@ -289,13 +309,38 @@ class HttpDownloader {
   /// Live write position per segment (for the per-part progress bar).
   Map<Segment, int> get livePositions => Map.unmodifiable(_live);
 
-  Segment? _nextSegment() {
+  /// Measured speeds of the parts being fetched (only parts whose current
+  /// connection has run for at least [rescueWarmupMs]).
+  Map<Segment, int> _measuredSpeeds() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final out = <Segment, int>{};
+    for (final e in _segMeter.entries) {
+      final since = _segSince[e.key];
+      if (since == null || now - since < rescueWarmupMs) continue;
+      out[e.key] = e.value.bytesPerSec;
+    }
+    return out;
+  }
+
+  /// [freeSpeed]: what the asking connection achieved on its last part.
+  Segment? _nextSegment({int freeSpeed = 0}) {
     for (final s in task.segments) {
       if (!s.complete && !_assigned.contains(s)) return s;
     }
-    // steal from the busiest segment
     final active = task.segments.where((s) => _assigned.contains(s) && !s.complete).toList();
     if (active.isEmpty) return null;
+    // v1.9: rescue a slow part first — split it by speed so both connections
+    // finish together.
+    if (rescueSlow) {
+      final plan = planRescue(active, _live, _measuredSpeeds(), freeSpeed: freeSpeed);
+      if (plan != null) {
+        final n = applyRescue(active[plan.index], plan.splitAt);
+        task.segments.add(n);
+        rescues++;
+        return n;
+      }
+    }
+    // steal from the busiest segment
     final idx = pickVictim(active, _live);
     if (idx < 0) return null;
     final victim = active[idx];
@@ -307,13 +352,27 @@ class HttpDownloader {
 
   int _workers = 0;
 
+  /// True while some running part is big enough that a rescue could still
+  /// help, so an idle connection waits for it instead of exiting.
+  bool _rescueMayHelp() =>
+      rescueSlow &&
+      task.segments.any((s) => _assigned.contains(s) && !s.complete && s.end - (_live[s] ?? s.nextByte) + 1 >= kRescueMinRemaining);
+
   Future<void> _worker() async {
     final raf = await File(partPath).open(mode: FileMode.append);
     _workers++;
+    var lastSpeed = 0;
     try {
       while (!_stopped) {
-        final seg = _nextSegment();
-        if (seg == null) return;
+        final seg = _nextSegment(freeSpeed: lastSpeed);
+        if (seg == null) {
+          // v1.9: stay available for a slow-part rescue while it can help.
+          if (_rescueMayHelp()) {
+            await Future.delayed(const Duration(milliseconds: 500));
+            continue;
+          }
+          return;
+        }
         _assigned.add(seg);
         var attempts = 0;
         while (!_stopped && !seg.complete) {
@@ -329,6 +388,8 @@ class HttpDownloader {
               // The server limits connections: drop this worker, others take over.
               _assigned.remove(seg);
               _live.remove(seg);
+              _segMeter.remove(seg);
+              _segSince.remove(seg);
               return;
             }
             attempts++;
@@ -336,8 +397,11 @@ class HttpDownloader {
             await Future.delayed(Duration(milliseconds: 500 * attempts * attempts));
           }
         }
+        lastSpeed = _segMeter[seg]?.bytesPerSec ?? 0;
         _assigned.remove(seg);
         _live.remove(seg);
+        _segMeter.remove(seg);
+        _segSince.remove(seg);
       }
     } finally {
       _workers--;
@@ -379,6 +443,8 @@ class HttpDownloader {
     }
     var pos = from;
     _live[seg] = pos;
+    final segMeter = _segMeter[seg] = SpeedMeter();
+    _segSince[seg] = DateTime.now().millisecondsSinceEpoch;
     final buf = BytesBuilder(copy: false);
     var bufStart = pos;
     var lastCommit = DateTime.now().millisecondsSinceEpoch;
@@ -412,6 +478,7 @@ class HttpDownloader {
         pos += chunk.length;
         _live[seg] = pos > seg.end + 1 ? seg.end + 1 : pos;
         meter.add(chunk.length);
+        segMeter.add(chunk.length);
         final per = meter.bytesPerSec ~/ _workerCount;
         if (buf.length >= adaptiveBufferSize(per)) await writeBuf();
         final now = DateTime.now().millisecondsSinceEpoch;

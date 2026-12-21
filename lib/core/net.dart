@@ -5,9 +5,28 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'doh.dart';
 import 'models.dart';
 
+/// v1.9: DNS-over-HTTPS resolver used by direct (no proxy) download
+/// connections, or null for the system DNS. Set by the download manager from
+/// the settings (`configureDoh`).
+DohResolver? dohResolver;
+
+/// Applies the DoH settings: keeps the current resolver (and its cache) when
+/// the endpoint did not change.
+void configureDoh(String mode, String customUrl) {
+  final ep = dohEndpoint(mode, customUrl);
+  if (ep == null) {
+    dohResolver = null;
+  } else if (dohResolver?.endpoint != ep) {
+    dohResolver = DohResolver(ep);
+  }
+}
+
 /// Creates a dart:io HttpClient that routes through [proxy] (if enabled).
+/// Without a proxy, host names are resolved with [dohResolver] when DoH is on
+/// (TLS still verifies the original host name); a proxy bypasses DoH.
 HttpClient buildClient({ProxyConfig? proxy, String userAgent = kDefaultUA, Duration timeout = const Duration(seconds: 20)}) {
   final c = HttpClient()
     ..connectionTimeout = timeout
@@ -25,6 +44,8 @@ HttpClient buildClient({ProxyConfig? proxy, String userAgent = kDefaultUA, Durat
     }
   } else {
     c.findProxy = (_) => 'DIRECT';
+    final doh = dohResolver;
+    if (doh != null) c.connectionFactory = (uri, _, _) => dohConnect(doh, uri, connectTimeout: timeout);
   }
   return c;
 }

@@ -102,5 +102,7 @@ object WidgetState {
         try {
             TileService.requestListeningState(ctx, ComponentName(ctx, NeonTileService::class.java))
         } catch (_: Exception) {}
+        // v1.9: the floating window draws the same snapshot.
+        try { OverlayController.update(ctx.applicationContext) } catch (_: Exception) {}
     }
 }

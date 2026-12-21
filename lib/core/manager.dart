@@ -143,6 +143,7 @@ class DownloadManager extends Notifier {
       }
     }
     limiter.bytesPerSec = settings.speedLimitKBs * 1024;
+    configureDoh(settings.dohMode, settings.dohUrl);
     initialized = true;
     // Know the network verdict before the first tick starts any queued task
     // (otherwise a Wi-Fi-only queue could briefly run on mobile data).
@@ -174,6 +175,7 @@ class DownloadManager extends Notifier {
     final modeChanged = s.networkMode != settings.networkMode;
     settings = s;
     limiter.bytesPerSec = s.speedLimitKBs * 1024;
+    configureDoh(s.dohMode, s.dohUrl);
     if (modeChanged) {
       _lastNetCheck = DateTime.fromMillisecondsSinceEpoch(0); // re-check now
       await _refreshNetwork();
@@ -485,6 +487,8 @@ class DownloadManager extends Notifier {
     if (st.saveDir.isEmpty || !st.saveDir.startsWith('/')) st.saveDir = settings.saveDir;
     // The update-check throttle is device-local state, not user data.
     st.lastUpdateCheckMs = settings.lastUpdateCheckMs;
+    // The floating window depends on a per-device permission.
+    st.overlay = settings.overlay;
     await updateSettings(st);
     await store.saveTasks(tasks);
     await store.saveHistory(history);
@@ -507,7 +511,12 @@ class DownloadManager extends Notifier {
     switch (t.kind) {
       case TaskKind.http:
         runner = HttpDownloader(t,
-            proxy: proxy, limiter: limiter, meter: _TeeMeter(meter, totalMeter), onProgress: progress, maxRetries: settings.maxRetries);
+            proxy: proxy,
+            limiter: limiter,
+            meter: _TeeMeter(meter, totalMeter),
+            onProgress: progress,
+            maxRetries: settings.maxRetries,
+            rescueSlow: settings.slowRescue);
       case TaskKind.hls:
         runner = HlsDownloader(t,
             proxy: proxy, limiter: limiter, meter: _TeeMeter(meter, totalMeter), onProgress: progress, maxRetries: settings.maxRetries);

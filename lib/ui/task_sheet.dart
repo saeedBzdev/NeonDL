@@ -117,7 +117,9 @@ class _TaskSheetState extends State<_TaskSheet> {
       ]),
       const SizedBox(height: 14),
       TaskProgressBar(t.progress,
-          parts: t.status == TaskStatus.completed ? null : partProgress(t, live: m.livePositions(t.id)), color: c),
+          parts: t.status == TaskStatus.completed ? null : partProgress(t, live: m.livePositions(t.id)),
+          color: c,
+          active: t.status == TaskStatus.downloading),
       const SizedBox(height: 6),
       Text('${statusFa(t, networkBlocked: m.networkBlocked)} · ${fa((t.progress * 100).toStringAsFixed(1))}$pct', style: TextStyle(color: c, fontWeight: FontWeight.w700)),
       if ((t.kind == TaskKind.http || t.kind == TaskKind.ftp) && t.segments.length > 1) ...[

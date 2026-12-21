@@ -145,6 +145,9 @@ class HomeWidgetBridge {
         'add': tr('افزودن'),
         'paused': tr('متوقف'),
         'idle': tr('آماده'),
+        // v1.9 floating window
+        'addClip': tr('افزودن از کلیپ‌بورد'),
+        'minimize': tr('کوچک کردن'),
       },
     };
   }

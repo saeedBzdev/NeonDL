@@ -7,7 +7,7 @@
 **مدیر دانلود سریع و کامل برای اندروید**<br>
 **A fast, full-featured download manager for Android**
 
-[![Version](https://img.shields.io/badge/version-1.8.5-00e5ff?style=flat-square)](https://github.com/saeedBzdev/NeonDL/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.9.0-00e5ff?style=flat-square)](https://github.com/saeedBzdev/NeonDL/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Android%207.0%2B%20%28arm64%29-3ddc84?style=flat-square&logo=android&logoColor=white)](https://github.com/saeedBzdev/NeonDL/releases/latest)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev)
 [![License: MIT](https://img.shields.io/badge/license-MIT-ff4081?style=flat-square)](LICENSE)
@@ -30,11 +30,14 @@
 ### ✨ امکانات
 
 - ⚡ **دانلود چندبخشی** HTTP/HTTPS و FTP با قابلیت ادامه (Resume)، ورود با نام کاربری/رمز (Basic Auth و FTP)
+- 🚑 **نجات بخش کند**: وقتی یک اتصال تمام شد و بخش دیگری خیلی عقب است، باقی‌مانده‌ی آن بخش بین دو اتصال تقسیم می‌شود؛ نوار پیشرفت چندبخشی با انیمیشن نرم و درخشش نئون
+- 🔒 **DNS امن (DoH)** برای دانلودها: Cloudflare، Google، AdGuard یا آدرس دلخواه، با برگشت خودکار به DNS سیستم
+- 🫧 **پنجره‌ی شناور** روی برنامه‌های دیگر (اختیاری): دانلودهای فعال، مکث/ادامه‌ی همه و افزودن از کلیپ‌بورد
 - 🔄 **تازه‌سازی لینک**: به دانلود ناتمام لینک جدید بده و بخش دانلودشده را نگه دار (مثل 1DM+)؛ تشخیص خودکار لینک منقضی‌شده و پیشنهاد استفاده از لینک جدیدِ همان فایل
 - 🏠 **ویجت صفحه‌ی اصلی** (دانلودهای فعال، سرعت، مکث همه / ادامه همه / افزودن) و **کاشی تنظیمات سریع** (مکث/ادامه همه، افزودن از کلیپ‌بورد)
 - 📺 **دانلود ویدیوی استریم HLS** (m3u8)
 - 🧲 **تورنت و لینک مگنت** با انتخاب فایل‌ها (آزمایشی)
-- 🌐 **مرورگر داخلی چندتب** با تشخیص خودکار فایل‌های قابل دانلود
+- 🌐 **مرورگر داخلی چندتب** با تشخیص خودکار فایل‌های قابل دانلود، **مسدودساز تبلیغات و پاپ‌آپ**، نسخه‌ی دسکتاپ/موبایل سایت در هر تب و **صفحات وب تیره**
 - 🔗 **استخراج لینک** از صفحه یا متن و **آرشیو وب** (ذخیره صفحه)
 - 📥 وارد کردن لینک از فایل متنی و اشتراک‌گذاری لینک/متن از برنامه‌های دیگر
 - ⏰ **زمان‌بندی**، صف دانلود و محدودیت سرعت
@@ -58,7 +61,7 @@
 
 ### ⬇️ دانلود
 
-آخرین نسخه را از بخش [**Releases**](https://github.com/saeedBzdev/NeonDL/releases/latest) دانلود کنید (`NeonDL-v1.8.5-arm64.apk`) و نصب کنید.
+آخرین نسخه را از بخش [**Releases**](https://github.com/saeedBzdev/NeonDL/releases/latest) دانلود کنید (`NeonDL-v1.9.0-arm64.apk`) و نصب کنید.
 
 **پیش‌نیاز:** اندروید ۷.۰ (API 24) یا بالاتر، پردازنده **arm64-v8a** (تقریباً همه گوشی‌های امروزی).
 
@@ -99,11 +102,14 @@ flutter build apk --release --target-platform android-arm64
 ### ✨ Features
 
 - ⚡ **Multi-segment downloads** over HTTP/HTTPS and FTP with resume, plus login support (Basic auth and FTP credentials)
+- 🚑 **Slow-part rescue**: when a connection finishes while another part lags far behind, the rest of that part is split between the two; smooth animated multi-segment progress bar with neon glow
+- 🔒 **Secure DNS (DoH)** for downloads: Cloudflare, Google, AdGuard or a custom URL, falling back to the system DNS automatically
+- 🫧 **Floating window** over other apps (opt-in): active downloads, Pause/Resume all and Add from clipboard
 - 🔄 **Refresh link**: give an unfinished download a new link and keep what is already downloaded (like 1DM+), with automatic "Link expired" detection and auto-matching of a new link to the same file
 - 🏠 **Home-screen widget** (active downloads, speed, Pause all / Resume all / Add) and **Quick Settings tiles** (Pause/Resume all, Add from clipboard)
 - 📺 **HLS stream downloads** (m3u8)
 - 🧲 **Torrent & magnet links** with per-file selection (experimental)
-- 🌐 **Built-in multi-tab browser** that detects downloadable files
+- 🌐 **Built-in multi-tab browser** that detects downloadable files, with an **ad & pop-up blocker**, per-tab desktop/mobile site and **dark web pages**
 - 🔗 **Link extractor** (from a page or text) and **web archive** (save pages)
 - 📥 Import links from a text file; share links/text into NeonDL from other apps
 - ⏰ **Scheduler**, download queue and speed limit
@@ -122,7 +128,7 @@ See the [screenshot table above](#-تصاویر) — home (Neon Dark & Liquid Gl
 
 ### ⬇️ Download
 
-Get the latest APK from [**Releases**](https://github.com/saeedBzdev/NeonDL/releases/latest) (`NeonDL-v1.8.5-arm64.apk`).
+Get the latest APK from [**Releases**](https://github.com/saeedBzdev/NeonDL/releases/latest) (`NeonDL-v1.9.0-arm64.apk`).
 
 **Requirements:** Android 7.0 (API 24) or newer, **arm64-v8a** device (virtually every modern phone).
 
@@ -162,4 +168,4 @@ Bugs & ideas: [open an issue](https://github.com/saeedBzdev/NeonDL/issues/new/ch
 
 ### 📄 License
 
-[MIT](LICENSE) © 2026 Saeed Bz. Third-party components keep their own licenses: `packages/dtorrent_task` (BSD-3-Clause), Vazirmatn and Noto Sans SC fonts (SIL Open Font License).
+[MIT](LICENSE) © 2026 Saeed Bz. Third-party components keep their own licenses: `packages/dtorrent_task` (BSD-3-Clause), Vazirmatn and Noto Sans SC fonts (SIL Open Font License), the built-in ad block list `assets/adblock/hosts.txt` (derived from the [AdAway](https://adaway.org) list, CC BY 3.0).

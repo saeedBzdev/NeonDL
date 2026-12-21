@@ -277,6 +277,26 @@ class MainActivity : FlutterActivity() {
                     "sdkInt" -> result.success(Build.VERSION.SDK_INT)
                     "publicDownloads" -> result.success(
                         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath)
+                    // v1.9: floating window (SYSTEM_ALERT_WINDOW, opt-in).
+                    "overlayCanDraw" -> result.success(OverlayController.canDraw(this))
+                    "overlayRequest" -> result.success(requestOverlayPermission())
+                    "overlaySet" -> {
+                        val on = call.argument<Boolean>("enabled") ?: false
+                        OverlayController.setEnabled(this, on)
+                        result.success(OverlayController.canDraw(this))
+                    }
+                    // v1.9: built-in browser — ad blocking + desktop mode on the native WebView.
+                    "adblockHosts" -> {
+                        AdBlockWeb.setHosts(call.argument<List<String>>("hosts") ?: emptyList())
+                        result.success(AdBlockWeb.hostCount())
+                    }
+                    "browserAttach" -> result.success(AdBlockWeb.attach(flutterEngine,
+                        (call.argument<Number>("id") ?: -1).toLong(), call.argument<Boolean>("adblock") ?: true))
+                    "browserDesktop" -> result.success(AdBlockWeb.setDesktop(flutterEngine,
+                        (call.argument<Number>("id") ?: -1).toLong(), call.argument<Boolean>("desktop") ?: false))
+                    "adblockCount" -> result.success(AdBlockWeb.count((call.argument<Number>("id") ?: -1).toLong()))
+                    "adblockReset" -> { AdBlockWeb.reset((call.argument<Number>("id") ?: -1).toLong()); result.success(true) }
+                    "browserDetach" -> { AdBlockWeb.detach((call.argument<Number>("id") ?: -1).toLong()); result.success(true) }
                     "scanFile" -> {
                         val path = call.argument<String>("path")
                         if (path != null) MediaScannerConnection.scanFile(this, arrayOf(path), null, null)
@@ -285,6 +305,13 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /** Opens "Display over other apps" for NeonDL (Android 6+). */
+    private fun requestOverlayPermission(): Boolean {
+        if (OverlayController.canDraw(this)) return true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        return tryStart(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
     }
 
     /** Active network transport for the download network-mode setting. */

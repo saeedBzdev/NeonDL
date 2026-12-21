@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../adblock_service.dart';
 import '../core/backup.dart';
+import '../core/doh.dart';
 import '../core/fmt.dart';
 import '../core/models.dart';
 import '../core/scheduler.dart';
@@ -22,7 +24,7 @@ class SettingsPage extends StatefulWidget {
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> {
+class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver {
   late AppSettings st = widget.services.manager.settings;
   late final _dir = TextEditingController(text: st.saveDir);
   late final _pHost = TextEditingController(text: st.proxy.host);
@@ -31,7 +33,99 @@ class _SettingsPageState extends State<SettingsPage> {
   late final _pPass = TextEditingController(text: st.proxy.pass);
   late final _speed = TextEditingController(text: st.speedLimitKBs > 0 ? '${st.speedLimitKBs}' : '');
   late final _ua = TextEditingController(text: st.userAgent);
+  late final _dohUrl = TextEditingController(text: st.dohUrl);
   late ProxyType _ptype = st.proxy.type;
+  bool _overlayPending = false;
+  bool _abUpdating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final s = widget.services;
+    AdBlockService.I.ensureLoaded(s).then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Back from the system "Display over other apps" page.
+    if (state == AppLifecycleState.resumed && _overlayPending) _finishOverlay();
+  }
+
+  Future<void> _finishOverlay() async {
+    _overlayPending = false;
+    final ok = await widget.services.canDrawOverlays();
+    if (!mounted) return;
+    if (ok) {
+      st.overlay = true;
+      await _save();
+      await widget.services.setOverlay(true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('اجازه‌ی نمایش روی برنامه‌های دیگر داده نشد.'))));
+    }
+  }
+
+  /// Floating window: explain first, then ask for the permission only when needed.
+  Future<void> _toggleOverlay(bool on) async {
+    final s = widget.services;
+    if (!on) {
+      st.overlay = false;
+      await _save();
+      await s.setOverlay(false);
+      return;
+    }
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        key: const ValueKey('overlay-explain'),
+        icon: const Icon(Icons.picture_in_picture_alt_rounded),
+        title: Text(tr('پنجره‌ی شناور')),
+        content: Text(tr(
+            'نئون دانلود یک پنجره‌ی کوچک و جابه‌جاشدنی روی برنامه‌های دیگر نشان می‌دهد: دانلودهای فعال با سرعت و درصد، مکث/ادامه‌ی همه و افزودن لینک از کلیپ‌بورد. برای این کار اندروید اجازه‌ی «نمایش روی برنامه‌های دیگر» را می‌خواهد؛ در صفحه‌ی بعد آن را برای نئون دانلود روشن کن. هر وقت خواستی می‌توانی اینجا خاموشش کنی.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لغو'))),
+          FilledButton(key: const ValueKey('overlay-continue'), onPressed: () => Navigator.pop(c, true), child: Text(tr('ادامه'))),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
+    if (await s.canDrawOverlays()) {
+      st.overlay = true;
+      await _save();
+      await s.setOverlay(true);
+      return;
+    }
+    _overlayPending = true;
+    await s.requestOverlayPermission();
+  }
+
+  Future<void> _updateAdList() async {
+    setState(() => _abUpdating = true);
+    try {
+      final n = await AdBlockService.I.update(widget.services);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('فهرست به‌روز شد: {n} دامنه', {'n': fa(n)}))));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('به‌روزرسانی فهرست ممکن نشد؛ فهرست قبلی می‌ماند.'))));
+      }
+    } finally {
+      if (mounted) setState(() => _abUpdating = false);
+    }
+  }
+
+  void _saveDohUrl() {
+    final u = _dohUrl.text.trim();
+    if (u.isNotEmpty && !validDohUrl(u)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('آدرس DoH باید با https:// شروع شود.'))));
+      return;
+    }
+    st.dohUrl = u;
+    _save();
+  }
 
   Future<void> _save() async {
     st.proxy = ProxyConfig(
@@ -84,7 +178,9 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _uaTimer?.cancel();
+    _dohUrl.dispose();
     super.dispose();
   }
 
@@ -313,6 +409,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _pPass.text = st.proxy.pass;
     _speed.text = st.speedLimitKBs > 0 ? '${st.speedLimitKBs}' : '';
     _ua.text = st.userAgent;
+    _dohUrl.text = st.dohUrl;
     _ptype = st.proxy.type;
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
@@ -376,6 +473,19 @@ class _SettingsPageState extends State<SettingsPage> {
           },
           title: Text(tr('دانلود هوشمند')),
           subtitle: Text(tr('تعداد بخش‌ها بر اساس حجم فایل انتخاب می‌شود (حداکثر تا عدد زیر)؛ مثلاً فایل ۲۰ مگابایتی با ۲ بخش.'),
+              style: TextStyle(color: p.muted, fontSize: 12)),
+        ),
+        SwitchListTile(
+          key: const ValueKey('slow-rescue'),
+          contentPadding: EdgeInsets.zero,
+          secondary: const NeonTile(Icons.bolt_rounded, Neon.yellow, size: 36),
+          value: st.slowRescue,
+          onChanged: (v) {
+            st.slowRescue = v;
+            _save();
+          },
+          title: Text(tr('نجات بخش کند')),
+          subtitle: Text(tr('وقتی یک اتصال کارش تمام شد و بخش دیگری خیلی عقب است، باقی‌مانده‌ی آن بخش تقسیم می‌شود تا اتصال آزاد کمک کند.'),
               style: TextStyle(color: p.muted, fontSize: 12)),
         ),
         sliderRow(st.smartParts ? tr('حداکثر رشته‌ها') : tr('رشته‌ی پیش‌فرض'), Icons.call_split_rounded, Neon.cyan,
@@ -530,6 +640,47 @@ class _SettingsPageState extends State<SettingsPage> {
         const SizedBox(height: 8),
         Text(tr('دانلودها فقط با شبکه‌ی انتخاب‌شده انجام می‌شوند؛ در غیر این صورت مکث می‌کنند و با برگشتن شبکه خودکار ادامه می‌یابند.'),
             style: TextStyle(color: p.muted, fontSize: 12)),
+        const SizedBox(height: 14),
+        Row(children: [
+          const NeonTile(Icons.dns_rounded, Neon.cyan, size: 36),
+          const SizedBox(width: 10),
+          Expanded(child: Text(tr('DNS امن (DoH)'), style: TextStyle(color: p.text, fontSize: 14, fontWeight: FontWeight.w600))),
+          DropdownButton<String>(
+            key: const ValueKey('doh-mode'),
+            value: st.dohMode,
+            underline: const SizedBox.shrink(),
+            items: [
+              DropdownMenuItem(value: 'off', child: Text(tr('خاموش'))),
+              const DropdownMenuItem(value: 'cloudflare', child: Text('Cloudflare')),
+              const DropdownMenuItem(value: 'google', child: Text('Google')),
+              const DropdownMenuItem(value: 'adguard', child: Text('AdGuard')),
+              DropdownMenuItem(value: 'custom', child: Text(tr('آدرس دلخواه'))),
+            ],
+            onChanged: (v) {
+              if (v == null) return;
+              setState(() => st.dohMode = v);
+              _save();
+            },
+          ),
+        ]),
+        if (st.dohMode == 'custom') ...[
+          const SizedBox(height: 6),
+          TextField(
+            key: const ValueKey('doh-url'),
+            controller: _dohUrl,
+            textDirection: TextDirection.ltr,
+            keyboardType: TextInputType.url,
+            onSubmitted: (_) => _saveDohUrl(),
+            decoration: InputDecoration(
+              labelText: tr('آدرس DoH (RFC 8484)'),
+              hintText: 'https://dns.example/dns-query',
+              suffixIcon: IconButton(icon: const Icon(Icons.check_rounded), onPressed: _saveDohUrl),
+            ),
+          ),
+        ],
+        const SizedBox(height: 6),
+        Text(tr('نام سرورهای دانلود با DNS رمزگذاری‌شده پیدا می‌شود؛ اگر کار نکند DNS سیستم استفاده می‌شود. با پروکسی، DoH استفاده نمی‌شود.'),
+            style: TextStyle(color: p.muted, fontSize: 12)),
         const SizedBox(height: 8),
       ]),
       SectionTitle(tr('پروکسی پیش‌فرض')),
@@ -573,6 +724,60 @@ class _SettingsPageState extends State<SettingsPage> {
           Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(onPressed: _save, child: Text(tr('ذخیره پروکسی')))),
         ],
         const SizedBox(height: 6),
+      ]),
+      SectionTitle(tr('مرورگر')),
+      group([
+        SwitchListTile(
+          key: const ValueKey('adblock'),
+          contentPadding: EdgeInsets.zero,
+          secondary: const NeonTile(Icons.shield_rounded, Neon.green, size: 36),
+          value: st.adBlock,
+          onChanged: (v) {
+            st.adBlock = v;
+            _save();
+          },
+          title: Text(tr('مسدودساز تبلیغات')),
+          subtitle: Text(AdBlockService.I.count > 0
+                  ? (AdBlockService.I.updatedAt == null
+                      ? tr('فهرست داخلی · {n} دامنه', {'n': fa(AdBlockService.I.count)})
+                      : tr('به‌روزشده · {n} دامنه', {'n': fa(AdBlockService.I.count)}))
+                  : tr('تبلیغات و ردیاب‌ها در مرورگر داخلی مسدود می‌شوند'), style: TextStyle(color: p.muted, fontSize: 12)),
+        ),
+        ListTile(
+          key: const ValueKey('adblock-update'),
+          contentPadding: EdgeInsets.zero,
+          leading: const NeonTile(Icons.sync_rounded, Neon.cyan, size: 36),
+          title: Text(tr('به‌روزرسانی فهرست تبلیغات')),
+          trailing: _abUpdating
+              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+              : Icon(Icons.chevron_right_rounded, color: p.muted),
+          onTap: _abUpdating ? null : _updateAdList,
+        ),
+        SwitchListTile(
+          key: const ValueKey('browser-dark'),
+          contentPadding: EdgeInsets.zero,
+          secondary: const NeonTile(Icons.dark_mode_rounded, Neon.purple, size: 36),
+          value: st.browserDark,
+          onChanged: (v) {
+            st.browserDark = v;
+            _save();
+          },
+          title: Text(tr('صفحات وب تیره')),
+          subtitle: Text(tr('صفحه‌های روشن در مرورگر داخلی تیره نمایش داده می‌شوند'), style: TextStyle(color: p.muted, fontSize: 12)),
+        ),
+      ]),
+      SectionTitle(tr('پنجره‌ی شناور')),
+      group([
+        SwitchListTile(
+          key: const ValueKey('overlay'),
+          contentPadding: EdgeInsets.zero,
+          secondary: const NeonTile(Icons.picture_in_picture_alt_rounded, Neon.pink, size: 36),
+          value: st.overlay,
+          onChanged: widget.services.isAndroid ? _toggleOverlay : null,
+          title: Text(tr('پنجره‌ی شناور روی برنامه‌های دیگر')),
+          subtitle: Text(tr('دانلودهای فعال، مکث/ادامه‌ی همه و افزودن از کلیپ‌بورد در یک پنجره‌ی کوچک؛ به اجازه‌ی «نمایش روی برنامه‌های دیگر» نیاز دارد'),
+              style: TextStyle(color: p.muted, fontSize: 12)),
+        ),
       ]),
       SectionTitle(tr('آپدیت و پشتیبان')),
       group([

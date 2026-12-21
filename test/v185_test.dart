@@ -33,10 +33,10 @@ void main() {
     });
 
     test('isNewerVersion against the shipped version', () {
-      expect(kAppVersion, '1.8.5');
+      expect(kAppVersion, '1.9.0');
+      expect(isNewerVersion('v1.9.0', kAppVersion), isFalse);
+      expect(isNewerVersion('v1.9.1', kAppVersion), isTrue);
       expect(isNewerVersion('v1.8.5', kAppVersion), isFalse);
-      expect(isNewerVersion('v1.8.6', kAppVersion), isTrue);
-      expect(isNewerVersion('v1.8.0', kAppVersion), isFalse);
       expect(displayVersion('v1.9.0'), '1.9.0');
     });
 

@@ -342,6 +342,18 @@ class AppSettings {
   /// v1.8.5: when the automatic update check last ran (ms since epoch,
   /// 0 = never). Throttles the startup check to once a day.
   int lastUpdateCheckMs;
+  /// v1.9: slow-part rescue in the multi-part HTTP engine (default on).
+  bool slowRescue;
+  /// v1.9: block ads / trackers in the built-in browser (default on).
+  bool adBlock;
+  /// v1.9: dark version of light web pages in the built-in browser.
+  bool browserDark;
+  /// v1.9: DNS-over-HTTPS for downloads: off | cloudflare | google | adguard | custom.
+  String dohMode;
+  /// v1.9: resolver URL when [dohMode] is `custom` (RFC 8484 endpoint).
+  String dohUrl;
+  /// v1.9: floating window over other apps (Android, off by default).
+  bool overlay;
 
   AppSettings({
     this.defaultThreads = 8,
@@ -367,6 +379,12 @@ class AppSettings {
     this.notifVibrate = false,
     this.notifLockScreen = true,
     this.lastUpdateCheckMs = 0,
+    this.slowRescue = true,
+    this.adBlock = true,
+    this.browserDark = false,
+    this.dohMode = 'off',
+    this.dohUrl = '',
+    this.overlay = false,
   });
 
   Map<String, dynamic> toJson() => {
@@ -392,6 +410,12 @@ class AppSettings {
         'notifVibrate': notifVibrate,
         'notifLock': notifLockScreen,
         'lastUpdateCheck': lastUpdateCheckMs,
+        'slowRescue': slowRescue,
+        'adBlock': adBlock,
+        'browserDark': browserDark,
+        'doh': dohMode,
+        'dohUrl': dohUrl,
+        'overlay': overlay,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -421,6 +445,12 @@ class AppSettings {
         notifVibrate: j['notifVibrate'] ?? false,
         notifLockScreen: j['notifLock'] ?? true,
         lastUpdateCheckMs: j['lastUpdateCheck'] ?? 0,
+        slowRescue: j['slowRescue'] ?? true,
+        adBlock: j['adBlock'] ?? true,
+        browserDark: j['browserDark'] ?? false,
+        dohMode: const ['off', 'cloudflare', 'google', 'adguard', 'custom'].contains(j['doh']) ? j['doh'] as String : 'off',
+        dohUrl: j['dohUrl'] ?? '',
+        overlay: j['overlay'] ?? false,
       );
 }
 

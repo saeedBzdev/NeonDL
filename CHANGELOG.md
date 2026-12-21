@@ -2,6 +2,34 @@
 
 All notable changes to NeonDL (نئون دانلود). Versions follow `versionName (versionCode)`.
 
+## [1.9.0] (12) — 2026-12-21
+
+### Added
+- **Slow-part rescue** (Settings → Download, on by default): in a multi-part HTTP(S) download, when a connection finishes
+  its part while another part is far behind (at least 1 MB left and its connection under half the average speed), the
+  slow part's remaining range is split by speed and the free connection takes the tail, so both finish together. A
+  stalled connection hands over almost all of its range. Splits are saved like any other part, so resume, Refresh link
+  and the per-connection progress bar keep working.
+- **Ad blocker in the built-in browser** (on by default): a bundled host list (derived from the AdAway list, CC BY 3.0)
+  plus common web ad / pop-under networks blocks ad and tracker requests on the page (Android 8+), pop-up windows that
+  open without a tap, and pages that redirect the tab to an ad host. Links you tap (including ones that open a new
+  window) still open, and first-party content is never blocked. The browser menu shows how many requests were blocked
+  on the current page; Settings → Browser can **update the list** from the internet.
+- **Desktop / mobile site** per browser tab (desktop User-Agent and wide viewport; the page reloads), and **dark web
+  pages**: light pages are inverted to dark (images and videos keep their colours), already-dark pages are left alone.
+- **Secure DNS (DoH)** for downloads (Settings → Network): Off / Cloudflare / Google / AdGuard / custom URL (RFC 8484).
+  Host names of HTTP(S) downloads are resolved over HTTPS; TLS still checks the real host name (SNI + certificate) and
+  any DoH failure falls back to the system DNS. With a proxy set, the proxy resolves names and DoH is not used.
+- **Floating window** (Settings → Floating window, off by default): a small draggable card over other apps with the
+  active downloads (progress and speed), **Pause all / Resume all** and **Add from clipboard**; the – button shrinks it
+  to a dot (tap to expand, tap the card to open NeonDL). It asks for “Display over other apps” only when you turn it on,
+  after explaining why, and hides while NeonDL itself is on screen.
+- Translations for everything new in English, فارسی, العربية and 简体中文.
+
+### Changed
+- The multi-segment progress bar now moves smoothly between updates (animated only while downloading, nothing runs
+  when paused or idle), with a neon glow on the parts that are moving, in all three styles.
+
 ## [1.8.5] (11) — 2026-12-13
 
 ### Added

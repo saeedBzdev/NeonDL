@@ -493,63 +493,153 @@ class NeonBar extends StatelessWidget {
 /// fills with its own part's progress, with small gaps between them. Same
 /// height / colours as [NeonBar]; the first part sits at the reading start
 /// (right in RTL). See `partProgress()` in core/segments.dart.
-class SegmentedNeonBar extends StatelessWidget {
+///
+/// v1.9: while [active] (downloading), each new set of [parts] is reached
+/// with a smooth animation from the values on screen (one ticker, running
+/// only between updates — nothing ticks while paused or idle), and the parts
+/// that are moving glow. The animation lasts about one progress tick, so a
+/// steady download looks like continuous motion. Reduced motion
+/// (MediaQuery.disableAnimations) jumps straight to the new values.
+class SegmentedNeonBar extends StatefulWidget {
   final List<double> parts;
   final Color color;
   final double gap;
-  const SegmentedNeonBar(this.parts, {super.key, this.color = Neon.cyan, this.gap = 2});
+  final bool active;
+  const SegmentedNeonBar(this.parts, {super.key, this.color = Neon.cyan, this.gap = 2, this.active = false});
+
+  /// Duration of one smooth step (≈ the manager's 1 s progress tick).
+  static const step = Duration(milliseconds: 950);
+
+  @override
+  State<SegmentedNeonBar> createState() => _SegmentedNeonBarState();
+}
+
+class _SegmentedNeonBarState extends State<SegmentedNeonBar> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctl = AnimationController(vsync: this, duration: SegmentedNeonBar.step);
+  late List<double> _from = _clamped(widget.parts);
+  late List<double> _to = _from;
+  /// Parts that moved forward in the last update (glow while active).
+  List<bool> _moving = const [];
+
+  static List<double> _clamped(List<double> v) => [for (final x in v) x.clamp(0.0, 1.0).toDouble()];
+
+  List<double> get _shown {
+    final t = _ctl.isAnimating ? Curves.easeOutCubic.transform(_ctl.value) : 1.0;
+    return [for (var i = 0; i < _to.length; i++) _from[i] + (_to[i] - _from[i]) * t];
+  }
+
+  @override
+  void didUpdateWidget(SegmentedNeonBar old) {
+    super.didUpdateWidget(old);
+    final next = _clamped(widget.parts);
+    if (_sameValues(next, _to)) {
+      if (!widget.active && _moving.isNotEmpty) _moving = const [];
+      return;
+    }
+    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (next.length != _to.length || !widget.active || reduce) {
+      // Part count changed, paused / finished, or reduced motion: jump.
+      _ctl.stop();
+      _from = next;
+      _to = next;
+      _moving = const [];
+      return;
+    }
+    final cur = _shown;
+    _moving = [for (var i = 0; i < next.length; i++) next[i] > _to[i] + 1e-6 && next[i] < 1];
+    _from = cur;
+    _to = next;
+    _ctl.forward(from: 0);
+  }
+
+  static bool _sameValues(List<double> a, List<double> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if ((a[i] - b[i]).abs() > 1e-9) return false;
+    }
+    return true;
+  }
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final c = color == Neon.cyan ? p.accent : color;
+    final c = widget.color == Neon.cyan ? p.accent : widget.color;
     final h = p.expressive ? 8.0 : 6.0;
+    final gap = widget.gap;
     // Very many parts on a narrow card: thinner gaps so the fills stay visible.
     return LayoutBuilder(builder: (ctx, cs) {
-      final n = parts.length;
+      final n = _to.length;
       final g = n > 1 && cs.maxWidth.isFinite && (cs.maxWidth - gap * (n - 1)) / n < 6 ? 1.0 : gap;
       return SizedBox(
         height: h,
-        child: Row(children: [
-          for (var i = 0; i < n; i++) ...[
-            if (i > 0) SizedBox(width: g),
-            Expanded(
-              child: Container(
-                key: ValueKey('seg-$i'),
-                decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(h / 2)),
-                alignment: AlignmentDirectional.centerStart,
-                child: FractionallySizedBox(
-                  widthFactor: parts[i].clamp(0.0, 1.0),
-                  heightFactor: 1,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(h / 2),
-                      gradient: LinearGradient(colors: [c.withValues(alpha: .75), c]),
-                      boxShadow: p.expressive ? null : [BoxShadow(color: c.withValues(alpha: .35), blurRadius: 5)],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ]),
+        child: AnimatedBuilder(
+          animation: _ctl,
+          builder: (ctx, _) {
+            final shown = _shown;
+            return Row(children: [
+              for (var i = 0; i < n; i++) ...[
+                if (i > 0) SizedBox(width: g),
+                Expanded(child: _part(p, c, h, i, shown[i], widget.active && i < _moving.length && _moving[i])),
+              ],
+            ]);
+          },
+        ),
       );
     });
+  }
+
+  Widget _part(Palette p, Color c, double h, int i, double v, bool glow) {
+    // Neon dark / Liquid Glass: a soft neon halo, brighter on moving parts.
+    // Material You (expressive): no halo, a brighter fill on moving parts.
+    final List<BoxShadow>? shadow = p.expressive
+        ? null
+        : [
+            BoxShadow(color: c.withValues(alpha: glow ? .7 : .35), blurRadius: glow ? 9 : 5, spreadRadius: glow ? .5 : 0),
+            if (glow && p.glass) BoxShadow(color: Colors.white.withValues(alpha: .35), blurRadius: 4),
+          ];
+    final lo = p.expressive && glow ? c.withValues(alpha: .9) : c.withValues(alpha: .75);
+    final hi = glow && !p.expressive ? Color.lerp(c, Colors.white, .25)! : c;
+    return Container(
+      key: ValueKey('seg-$i'),
+      decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(h / 2)),
+      alignment: AlignmentDirectional.centerStart,
+      child: FractionallySizedBox(
+        widthFactor: v,
+        heightFactor: 1,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(h / 2),
+            gradient: LinearGradient(colors: [lo, hi]),
+            boxShadow: shadow,
+          ),
+        ),
+      ),
+    );
   }
 }
 
 /// Plain bar, or one segment per connection while a multi-part download is
-/// unfinished ([parts] from `partProgress()`; null → plain bar).
+/// unfinished ([parts] from `partProgress()`; null → plain bar). [active]
+/// (downloading) turns on the smooth animation and glow of the segments.
 class TaskProgressBar extends StatelessWidget {
   final double value;
   final List<double>? parts;
   final Color color;
   final bool indeterminate;
-  const TaskProgressBar(this.value, {super.key, this.parts, this.color = Neon.cyan, this.indeterminate = false});
+  final bool active;
+  const TaskProgressBar(this.value,
+      {super.key, this.parts, this.color = Neon.cyan, this.indeterminate = false, this.active = false});
   @override
   Widget build(BuildContext context) {
     final ps = parts;
     if (!indeterminate && ps != null && ps.length > 1) {
-      return SegmentedNeonBar(ps, key: const ValueKey('segmented-bar'), color: color);
+      return SegmentedNeonBar(ps, key: const ValueKey('segmented-bar'), color: color, active: active);
     }
     return NeonBar(value, key: const ValueKey('plain-bar'), color: color, indeterminate: indeterminate);
   }

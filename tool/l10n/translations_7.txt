@@ -1,0 +1,129 @@
+DNS امن (DoH)
+Secure DNS (DoH)
+DNS آمن (DoH)
+安全 DNS (DoH)
+
+آدرس DoH (RFC 8484)
+DoH address (RFC 8484)
+عنوان DoH (RFC 8484)
+DoH 地址 (RFC 8484)
+
+آدرس DoH باید با https:// شروع شود.
+The DoH address must start with https://.
+يجب أن يبدأ عنوان DoH بـ https://.
+DoH 地址必须以 https:// 开头。
+
+آدرس دلخواه
+Custom URL
+عنوان مخصص
+自定义地址
+
+اجازه‌ی نمایش روی برنامه‌های دیگر داده نشد.
+Permission to display over other apps was not granted.
+لم يُمنح إذن الظهور فوق التطبيقات الأخرى.
+未授予“显示在其他应用上层”权限。
+
+افزودن از کلیپ‌بورد
+Add from clipboard
+إضافة من الحافظة
+从剪贴板添加
+
+به‌روزرسانی فهرست تبلیغات
+Update ad block list
+تحديث قائمة حظر الإعلانات
+更新广告拦截列表
+
+به‌روزرسانی فهرست ممکن نشد؛ فهرست قبلی می‌ماند.
+Could not update the list; the previous list is kept.
+تعذّر تحديث القائمة؛ ستبقى القائمة السابقة.
+无法更新列表，将保留之前的列表。
+
+به‌روزشده · {n} دامنه
+Updated · {n} domains
+محدَّثة · {n} نطاقًا
+已更新 · {n} 个域名
+
+تبلیغات و ردیاب‌ها در مرورگر داخلی مسدود می‌شوند
+Ads and trackers are blocked in the built-in browser
+يتم حظر الإعلانات وأدوات التتبع في المتصفح المدمج
+在内置浏览器中拦截广告和跟踪器
+
+تنظیمات مرورگر
+Browser options
+خيارات المتصفح
+浏览器选项
+
+دانلودهای فعال، مکث/ادامه‌ی همه و افزودن از کلیپ‌بورد در یک پنجره‌ی کوچک؛ به اجازه‌ی «نمایش روی برنامه‌های دیگر» نیاز دارد
+Active downloads, pause/resume all and add from clipboard in a small window; needs the “Display over other apps” permission
+التنزيلات النشطة وإيقاف/استئناف الكل والإضافة من الحافظة في نافذة صغيرة؛ يحتاج إلى إذن «الظهور فوق التطبيقات الأخرى»
+在小窗口中显示进行中的下载、全部暂停/继续和从剪贴板添加；需要“显示在其他应用上层”权限
+
+صفحات وب تیره
+Dark web pages
+صفحات ويب داكنة
+深色网页
+
+صفحه‌های روشن در مرورگر داخلی تیره نمایش داده می‌شوند
+Light pages are shown dark in the built-in browser
+تُعرض الصفحات الفاتحة بشكل داكن في المتصفح المدمج
+内置浏览器中的浅色网页以深色显示
+
+فهرست به‌روز شد: {n} دامنه
+List updated: {n} domains
+تم تحديث القائمة: {n} نطاقًا
+列表已更新：{n} 个域名
+
+فهرست داخلی · {n} دامنه
+Built-in list · {n} domains
+القائمة المدمجة · {n} نطاقًا
+内置列表 · {n} 个域名
+
+مسدودساز تبلیغات
+Ad blocker
+حاجب الإعلانات
+广告拦截
+
+مسدودساز تبلیغات ({n} مسدود)
+Ad blocker ({n} blocked)
+حاجب الإعلانات ({n} محظور)
+广告拦截（已拦截 {n} 个）
+
+نام سرورهای دانلود با DNS رمزگذاری‌شده پیدا می‌شود؛ اگر کار نکند DNS سیستم استفاده می‌شود. با پروکسی، DoH استفاده نمی‌شود.
+Download servers are looked up with encrypted DNS; if that fails, the system DNS is used. With a proxy, DoH is not used.
+يتم البحث عن خوادم التنزيل عبر DNS مشفّر؛ وإذا فشل ذلك يُستخدم DNS النظام. مع وجود وكيل لا يُستخدم DoH.
+下载服务器通过加密 DNS 解析；失败时使用系统 DNS。使用代理时不使用 DoH。
+
+نجات بخش کند
+Slow-part rescue
+إنقاذ الجزء البطيء
+慢分段救援
+
+نسخه دسکتاپ سایت
+Desktop site
+إصدار سطح المكتب
+桌面版网站
+
+وقتی یک اتصال کارش تمام شد و بخش دیگری خیلی عقب است، باقی‌مانده‌ی آن بخش تقسیم می‌شود تا اتصال آزاد کمک کند.
+When a connection finishes while another part is far behind, the rest of that part is split so the free connection can help.
+عندما ينتهي اتصال بينما يتأخر جزء آخر كثيرًا، يُقسَّم ما تبقى من ذلك الجزء ليساعد الاتصال الحر.
+当一个连接完成而另一分段明显落后时，拆分该分段的剩余部分，让空闲连接协助下载。
+
+پنجره‌ی شناور
+Floating window
+النافذة العائمة
+悬浮窗
+
+پنجره‌ی شناور روی برنامه‌های دیگر
+Floating window over other apps
+نافذة عائمة فوق التطبيقات الأخرى
+在其他应用上层显示悬浮窗
+
+کوچک کردن
+Minimize
+تصغير
+最小化
+
+نئون دانلود یک پنجره‌ی کوچک و جابه‌جاشدنی روی برنامه‌های دیگر نشان می‌دهد: دانلودهای فعال با سرعت و درصد، مکث/ادامه‌ی همه و افزودن لینک از کلیپ‌بورد. برای این کار اندروید اجازه‌ی «نمایش روی برنامه‌های دیگر» را می‌خواهد؛ در صفحه‌ی بعد آن را برای نئون دانلود روشن کن. هر وقت خواستی می‌توانی اینجا خاموشش کنی.
+NeonDL shows a small window you can drag over other apps: active downloads with speed and progress, pause/resume all, and add a link from the clipboard. Android needs the “Display over other apps” permission for this; turn it on for NeonDL on the next screen. You can turn the window off here at any time.
+يعرض NeonDL نافذة صغيرة يمكن سحبها فوق التطبيقات الأخرى: التنزيلات النشطة مع السرعة والتقدّم، وإيقاف/استئناف الكل، وإضافة رابط من الحافظة. يحتاج Android لذلك إلى إذن «الظهور فوق التطبيقات الأخرى»؛ فعّله لـ NeonDL في الشاشة التالية. يمكنك إيقاف النافذة من هنا في أي وقت.
+NeonDL 会在其他应用上层显示一个可拖动的小窗口：进行中的下载及速度和进度、全部暂停/继续，以及从剪贴板添加链接。为此 Android 需要“显示在其他应用上层”权限；请在下一个页面为 NeonDL 开启。你可以随时在这里关闭悬浮窗。

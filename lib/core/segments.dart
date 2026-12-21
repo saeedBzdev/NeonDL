@@ -231,3 +231,92 @@ List<double>? partProgress(DownloadTask t, {Map<Segment, int>? live}) {
       }(),
   ];
 }
+
+// ------------------------------------------------------------ slow-part rescue (v1.9)
+
+/// A part is only rescued while at least this much is still ahead of it.
+const int kRescueMinRemaining = 1024 * 1024;
+
+/// The tail handed to the free connection is never shorter than this
+/// (shorter tails are not worth a new request).
+const int kRescueMinTail = 256 * 1024;
+
+/// The slow connection always keeps at least this much of its range, so the
+/// bytes already on their way to it are not thrown away.
+const int kRescueMinKeep = 64 * 1024;
+
+/// A part is "slow" when its speed is below this share of the reference
+/// speed (the average of the measured connections, including the free one).
+const double kRescueSlowRatio = 0.5;
+
+/// Result of [planRescue]: split `active[index]` so that bytes from
+/// [splitAt] to its end go to the free connection.
+class RescuePlan {
+  final int index;
+  final int splitAt;
+  const RescuePlan(this.index, this.splitAt);
+  @override
+  String toString() => 'RescuePlan($index @ $splitAt)';
+}
+
+/// Slow-segment rescue: a connection just became free. If another part is far
+/// behind (at least [minRemaining] bytes left) and its connection is well
+/// below the reference speed, split what it has left so that both connections
+/// finish at about the same time, and return where to split.
+///
+/// [active] are the parts being fetched, [live] the next byte each of them
+/// will write (falls back to `nextByte`), [speeds] the measured bytes/s of
+/// each part (a part that is missing has not been measured long enough and is
+/// never rescued). [freeSpeed] is what the free connection achieved on its
+/// last part (0 = unknown; the average is used instead).
+///
+/// The slowest part by estimated time left wins. The split keeps
+/// `rem * slow / (slow + fast)` bytes for the slow connection (at least
+/// [kRescueMinKeep]) and gives the rest to the free one; null when nothing is
+/// slow or the tail would be shorter than [minTail].
+RescuePlan? planRescue(List<Segment> active, Map<Segment, int> live, Map<Segment, int> speeds,
+    {int freeSpeed = 0,
+    int minRemaining = kRescueMinRemaining,
+    int minTail = kRescueMinTail,
+    double slowRatio = kRescueSlowRatio}) {
+  final measured = <int>[for (final s in active) if (!s.complete && speeds.containsKey(s)) speeds[s]!];
+  if (freeSpeed > 0) measured.add(freeSpeed);
+  if (measured.isEmpty) return null;
+  final avg = measured.fold<int>(0, (a, b) => a + b) / measured.length;
+  if (avg <= 0) return null;
+  var best = -1;
+  var bestEta = -1.0;
+  for (var i = 0; i < active.length; i++) {
+    final s = active[i];
+    if (s.complete) continue;
+    final sp = speeds[s];
+    if (sp == null) continue;
+    final pos = live[s] ?? s.nextByte;
+    final rem = s.end - pos + 1;
+    if (rem < minRemaining) continue;
+    if (sp >= avg * slowRatio) continue;
+    final eta = rem / (sp <= 0 ? 1 : sp);
+    if (eta > bestEta) {
+      bestEta = eta;
+      best = i;
+    }
+  }
+  if (best < 0) return null;
+  final s = active[best];
+  final pos = live[s] ?? s.nextByte;
+  final rem = s.end - pos + 1;
+  final slow = speeds[s]! < 0 ? 0 : speeds[s]!;
+  final fast = freeSpeed > 0 ? freeSpeed : avg;
+  var keep = (rem * slow / (slow + fast)).floor();
+  if (keep < kRescueMinKeep) keep = kRescueMinKeep;
+  final tail = rem - keep;
+  if (tail < minTail) return null;
+  return RescuePlan(best, pos + keep);
+}
+
+/// Applies a [RescuePlan]: shrinks the victim and returns the new tail part.
+Segment applyRescue(Segment victim, int splitAt) {
+  final n = Segment(splitAt, victim.end);
+  victim.end = splitAt - 1;
+  return n;
+}

@@ -912,6 +912,7 @@ class TaskCard extends StatelessWidget {
                     // One segment per connection while a multi-part download is unfinished.
                     parts: t.status == TaskStatus.completed ? null : partProgress(t, live: m.livePositions(t.id)),
                     color: c,
+                    active: t.status == TaskStatus.downloading,
                     indeterminate: t.status == TaskStatus.downloading && t.totalBytes <= 0 || t.status == TaskStatus.merging),
                 const SizedBox(height: 6),
                 Text('${fa(sizeLine)}${extra.isEmpty ? '' : '  ·  ${fa(extra.join('  ·  '))}'}',

@@ -1,0 +1,6 @@
+NeonDL 1.9.0
+• Slow-part rescue: a free connection takes over the rest of a lagging part
+• Ad & pop-up blocker, desktop/mobile site per tab and dark web pages in the browser
+• Secure DNS (DoH) for downloads: Cloudflare, Google, AdGuard or custom
+• Optional floating window over other apps with active downloads
+• Smooth animated multi-part progress bar

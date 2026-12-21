@@ -3,7 +3,11 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
+import '../adblock_service.dart';
+import '../core/adblock.dart';
+import '../core/fmt.dart';
 import '../core/links.dart';
 import '../services.dart';
 import 'add_sheet.dart';
@@ -21,6 +25,40 @@ const _scanJs = r'''
  try{ performance.getEntriesByType('resource').forEach(function(e){ if(exts.test(e.name)) add(e.name); }); }catch(e){}
  NeonDL.postMessage(JSON.stringify({u:Object.keys(out),c:document.cookie,t:document.title}));
 }catch(e){}})();
+''';
+
+/// v1.9 "Desktop site" User-Agent (desktop Chrome on Linux).
+const kDesktopUA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36';
+
+/// v1.9 "Dark web pages": inverts a light page (images / video are inverted
+/// back). Pages that are already dark — dark background where the page is
+/// drawn, or light body text — are left alone. `on=false` removes it.
+String darkPageJs(bool on) => '''
+(function(on){try{
+ var id='__neondl_dark';var el=document.getElementById(id);
+ if(!on){if(el)el.remove();return;}
+ if(el)return;
+ function lum(c){var m=/rgba?\\(([^)]+)\\)/.exec(c||'');if(!m)return null;var p=m[1].split(',').map(parseFloat);
+  if(p.length>3&&p[3]<0.1)return null;return (0.2126*p[0]+0.7152*p[1]+0.0722*p[2])/255;}
+ function bgAt(n){for(;n&&n.nodeType===1;n=n.parentElement){var l=lum(getComputedStyle(n).backgroundColor);if(l!==null)return l;}return null;}
+ var h=document.documentElement,b=document.body;
+ var l=null;try{l=bgAt(document.elementFromPoint(innerWidth/2,Math.min(innerHeight/2,300)));}catch(e){}
+ if(l===null&&b)l=lum(getComputedStyle(b).backgroundColor);
+ if(l===null)l=lum(getComputedStyle(h).backgroundColor);
+ if(l===null)l=1;
+ var t=b?lum(getComputedStyle(b).color):null;
+ if(l<0.45||(t!==null&&t>0.6))return;
+ var s=document.createElement('style');s.id=id;
+ s.textContent='html{filter:invert(1) hue-rotate(180deg)!important;background:#fff!important}'+
+  'img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}';
+ (document.head||h).appendChild(s);
+}catch(e){}})($on);
+''';
+
+/// v1.9: hides empty ad slots once their requests are blocked.
+const _cosmeticJs = '''
+(function(){try{if(document.getElementById('__neondl_ab'))return;var s=document.createElement('style');s.id='__neondl_ab';
+s.textContent='$kAdBlockCosmeticCss';(document.head||document.documentElement).appendChild(s);}catch(e){}})();
 ''';
 
 class FoundFile {
@@ -44,6 +82,16 @@ class _Tab {
   String? lastNav;
   DateTime lastNavAt = DateTime(2000);
   final Set<String> started = {};
+  // v1.9
+  /// Native WebView identifier (Android), for the ad filter / desktop mode.
+  int? wid;
+  /// Desktop / mobile User-Agent for this tab.
+  bool desktop = false;
+  /// Pop-ups / redirects to ad hosts blocked here on the current page.
+  int blockedNav = 0;
+  /// Sub-resources / pop-up windows blocked natively on the current page.
+  int blockedNative = 0;
+  int get blocked => blockedNav + blockedNative;
 }
 
 class BrowserPage extends StatefulWidget {
@@ -65,12 +113,19 @@ class _BrowserPageState extends State<BrowserPage> {
   bool get _available => WebViewPlatform.instance != null;
   _Tab get _tab => _tabs[_active];
 
+  bool get _adBlock => widget.services.manager.settings.adBlock;
+  bool get _dark => widget.services.manager.settings.browserDark;
+
   @override
   void initState() {
     super.initState();
     if (!_available) return;
+    AdBlockService.I.ensureLoaded(widget.services);
     _newTab(initialUrl: widget.initialUrl, localFile: widget.localFile);
-    _scan = Timer.periodic(const Duration(seconds: 4), (_) => _runScan());
+    _scan = Timer.periodic(const Duration(seconds: 4), (_) {
+      _runScan();
+      _pollBlocked();
+    });
   }
 
   @override
@@ -78,8 +133,59 @@ class _BrowserPageState extends State<BrowserPage> {
     _scan?.cancel();
     for (final t in _tabs) {
       t.addr.dispose();
+      if (t.wid != null) widget.services.browserDetach(t.wid!);
     }
     super.dispose();
+  }
+
+  /// Installs the native ad filter on [tab] (Android 8+), after the list is loaded.
+  Future<void> _attach(_Tab tab) async {
+    final id = tab.wid;
+    if (id == null) return;
+    await AdBlockService.I.ensureLoaded(widget.services);
+    await widget.services.browserAttach(id, adblock: _adBlock);
+  }
+
+  Future<void> _pollBlocked() async {
+    if (_tabs.isEmpty || !_adBlock) return;
+    final tab = _tab;
+    final id = tab.wid;
+    if (id == null) return;
+    final n = await widget.services.adblockCount(id);
+    if (mounted && n != tab.blockedNative) setState(() => tab.blockedNative = n);
+  }
+
+  /// Per-page extras after a load: hide empty ad slots, dark mode.
+  void _decorate(_Tab tab) {
+    if (_adBlock) tab.controller.runJavaScript(_cosmeticJs).catchError((_) {});
+    if (_dark) tab.controller.runJavaScript(darkPageJs(true)).catchError((_) {});
+  }
+
+  Future<void> _setDesktop(_Tab tab, bool on) async {
+    setState(() => tab.desktop = on);
+    await tab.controller.setUserAgent(on ? kDesktopUA : null);
+    if (tab.wid != null) await widget.services.browserDesktop(tab.wid!, on);
+    tab.ua = await tab.controller.getUserAgent() ?? (on ? kDesktopUA : '');
+    await tab.controller.reload();
+  }
+
+  Future<void> _setDark(bool on) async {
+    final st = widget.services.manager.settings..browserDark = on;
+    await widget.services.manager.updateSettings(st);
+    for (final t in _tabs) {
+      t.controller.runJavaScript(darkPageJs(on)).catchError((_) {});
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _setAdBlock(bool on) async {
+    final st = widget.services.manager.settings..adBlock = on;
+    await widget.services.manager.updateSettings(st);
+    for (final t in _tabs) {
+      await _attach(t);
+    }
+    if (mounted) setState(() {});
+    await _tab.controller.reload();
   }
 
   _Tab _newTab({String? initialUrl, String? localFile}) {
@@ -91,15 +197,20 @@ class _BrowserPageState extends State<BrowserPage> {
         onNavigationRequest: (r) => _onNav(tab, r),
         onPageStarted: (u) {
           tab.started.add(u);
+          if (tab.wid != null) widget.services.adblockReset(tab.wid!);
           setState(() {
             tab.page = u;
             tab.addr.text = u;
+            tab.blockedNav = 0;
+            tab.blockedNative = 0;
           });
         },
         onProgress: (p) => setState(() => tab.progress = p),
         onPageFinished: (u) {
           setState(() => tab.progress = 100);
+          _decorate(tab);
           _runScan();
+          _pollBlocked();
         },
         onUrlChange: (ch) {
           if (ch.url != null) setState(() => tab.addr.text = tab.page = ch.url!);
@@ -107,6 +218,11 @@ class _BrowserPageState extends State<BrowserPage> {
       ));
     tab.controller = c;
     c.getUserAgent().then((v) => tab.ua = v ?? '');
+    final plat = c.platform;
+    if (plat is AndroidWebViewController) {
+      tab.wid = plat.webViewIdentifier;
+      _attach(tab);
+    }
     _tabs.add(tab);
     _active = _tabs.length - 1;
     if (localFile != null) {
@@ -127,6 +243,7 @@ class _BrowserPageState extends State<BrowserPage> {
 
   void _closeTab(int i) {
     final closed = _tabs[i];
+    if (closed.wid != null) widget.services.browserDetach(closed.wid!);
     if (_tabs.length == 1) {
       // Never leave the browser empty: replace the last tab with a fresh one.
       setState(() {
@@ -176,6 +293,12 @@ class _BrowserPageState extends State<BrowserPage> {
       return NavigationDecision.prevent;
     }
     if (!(u.startsWith('http://') || u.startsWith('https://') || u.startsWith('file://'))) {
+      return NavigationDecision.prevent;
+    }
+    // v1.9 AdBlock: a page sending the tab (redirect, pop-up, pop-under) to an
+    // ad host. Pages the user opens from the address bar never come here.
+    if (_adBlock && tab.page.startsWith('http') && shouldBlockNavigation(u, tab.page, AdBlockService.I.hosts)) {
+      setState(() => tab.blockedNav++);
       return NavigationDecision.prevent;
     }
     final now = DateTime.now();
@@ -252,6 +375,46 @@ class _BrowserPageState extends State<BrowserPage> {
                 }),
           ),
       ]),
+    );
+  }
+
+  /// Browser menu: blocked counter, AdBlock, Desktop site, Dark web pages.
+  Widget _menu(_Tab tab) {
+    final p = context.pal;
+    final n = tab.blocked;
+    return PopupMenuButton<String>(
+      key: const ValueKey('browser-menu'),
+      tooltip: tr('تنظیمات مرورگر'),
+      onSelected: (v) {
+        switch (v) {
+          case 'adblock':
+            _setAdBlock(!_adBlock);
+          case 'desktop':
+            _setDesktop(tab, !tab.desktop);
+          case 'dark':
+            _setDark(!_dark);
+        }
+      },
+      itemBuilder: (c) => [
+        CheckedPopupMenuItem(
+            key: const ValueKey('menu-adblock'),
+            value: 'adblock',
+            checked: _adBlock,
+            child: Text(_adBlock ? tr('مسدودساز تبلیغات ({n} مسدود)', {'n': fa(n)}) : tr('مسدودساز تبلیغات'))),
+        CheckedPopupMenuItem(key: const ValueKey('menu-desktop'), value: 'desktop', checked: tab.desktop, child: Text(tr('نسخه دسکتاپ سایت'))),
+        CheckedPopupMenuItem(key: const ValueKey('menu-dark'), value: 'dark', checked: _dark, child: Text(tr('صفحات وب تیره'))),
+      ],
+      child: Badge(
+        key: const ValueKey('adblock-badge'),
+        isLabelVisible: _adBlock && n > 0,
+        backgroundColor: Neon.green,
+        textColor: Colors.black,
+        label: Text(fa(n > 99 ? 99 : n)),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Icon(_adBlock ? Icons.shield_rounded : Icons.shield_outlined, color: _adBlock ? Neon.green : p.muted, size: 22),
+        ),
+      ),
     );
   }
 
@@ -335,7 +498,9 @@ class _BrowserPageState extends State<BrowserPage> {
               ),
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
+          _menu(tab),
+          const SizedBox(width: 2),
           Badge(
             isLabelVisible: media > 0,
             backgroundColor: Neon.pink,
