@@ -344,7 +344,10 @@ class AppSettings {
   int lastUpdateCheckMs;
   /// v1.9: slow-part rescue in the multi-part HTTP engine (default on).
   bool slowRescue;
-  /// v1.9: block ads / trackers in the built-in browser (default on).
+  /// v1.9: block ads / trackers in the built-in browser. Off by default since
+  /// 1.9.1 (turned on in Settings → Browser). Saved as `adBlockOn`: the 1.9.0
+  /// test build always wrote `adBlock: true`, which is ignored so those
+  /// installs end up off too.
   bool adBlock;
   /// v1.9: dark version of light web pages in the built-in browser.
   bool browserDark;
@@ -380,7 +383,7 @@ class AppSettings {
     this.notifLockScreen = true,
     this.lastUpdateCheckMs = 0,
     this.slowRescue = true,
-    this.adBlock = true,
+    this.adBlock = false,
     this.browserDark = false,
     this.dohMode = 'off',
     this.dohUrl = '',
@@ -411,7 +414,7 @@ class AppSettings {
         'notifLock': notifLockScreen,
         'lastUpdateCheck': lastUpdateCheckMs,
         'slowRescue': slowRescue,
-        'adBlock': adBlock,
+        'adBlockOn': adBlock,
         'browserDark': browserDark,
         'doh': dohMode,
         'dohUrl': dohUrl,
@@ -446,7 +449,7 @@ class AppSettings {
         notifLockScreen: j['notifLock'] ?? true,
         lastUpdateCheckMs: j['lastUpdateCheck'] ?? 0,
         slowRescue: j['slowRescue'] ?? true,
-        adBlock: j['adBlock'] ?? true,
+        adBlock: j['adBlockOn'] == true,
         browserDark: j['browserDark'] ?? false,
         dohMode: const ['off', 'cloudflare', 'google', 'adguard', 'custom'].contains(j['doh']) ? j['doh'] as String : 'off',
         dohUrl: j['dohUrl'] ?? '',

@@ -37,7 +37,7 @@
 - 🏠 **ویجت صفحه‌ی اصلی** (دانلودهای فعال، سرعت، مکث همه / ادامه همه / افزودن) و **کاشی تنظیمات سریع** (مکث/ادامه همه، افزودن از کلیپ‌بورد)
 - 📺 **دانلود ویدیوی استریم HLS** (m3u8)
 - 🧲 **تورنت و لینک مگنت** با انتخاب فایل‌ها (آزمایشی)
-- 🌐 **مرورگر داخلی چندتب** با تشخیص خودکار فایل‌های قابل دانلود، **مسدودساز تبلیغات و پاپ‌آپ**، نسخه‌ی دسکتاپ/موبایل سایت در هر تب و **صفحات وب تیره**
+- 🌐 **مرورگر داخلی چندتب** با تشخیص خودکار فایل‌های قابل دانلود، **مسدودساز تبلیغات و پاپ‌آپ** (پیش‌فرض خاموش، از تنظیمات روشن می‌شود)، نسخه‌ی دسکتاپ/موبایل سایت در هر تب و **صفحات وب تیره**
 - 🔗 **استخراج لینک** از صفحه یا متن و **آرشیو وب** (ذخیره صفحه)
 - 📥 وارد کردن لینک از فایل متنی و اشتراک‌گذاری لینک/متن از برنامه‌های دیگر
 - ⏰ **زمان‌بندی**، صف دانلود و محدودیت سرعت
@@ -109,7 +109,7 @@ flutter build apk --release --target-platform android-arm64
 - 🏠 **Home-screen widget** (active downloads, speed, Pause all / Resume all / Add) and **Quick Settings tiles** (Pause/Resume all, Add from clipboard)
 - 📺 **HLS stream downloads** (m3u8)
 - 🧲 **Torrent & magnet links** with per-file selection (experimental)
-- 🌐 **Built-in multi-tab browser** that detects downloadable files, with an **ad & pop-up blocker**, per-tab desktop/mobile site and **dark web pages**
+- 🌐 **Built-in multi-tab browser** that detects downloadable files, with an **ad & pop-up blocker** (off by default, turn it on in Settings), per-tab desktop/mobile site and **dark web pages**
 - 🔗 **Link extractor** (from a page or text) and **web archive** (save pages)
 - 📥 Import links from a text file; share links/text into NeonDL from other apps
 - ⏰ **Scheduler**, download queue and speed limit

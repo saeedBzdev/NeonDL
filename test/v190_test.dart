@@ -133,12 +133,12 @@ not a host
   // ================================================================ settings model
   test('settings: v1.9 defaults, JSON round trip, old files', () {
     final d = AppSettings();
-    expect([d.slowRescue, d.adBlock, d.browserDark, d.dohMode, d.overlay], [true, true, false, 'off', false]);
-    final s = AppSettings(slowRescue: false, adBlock: false, browserDark: true, dohMode: 'custom', dohUrl: 'https://d/q', overlay: true);
+    expect([d.slowRescue, d.adBlock, d.browserDark, d.dohMode, d.overlay], [true, false, false, 'off', false]);
+    final s = AppSettings(slowRescue: false, adBlock: true, browserDark: true, dohMode: 'custom', dohUrl: 'https://d/q', overlay: true);
     final r = AppSettings.fromJson(jsonDecode(jsonEncode(s.toJson())));
-    expect([r.slowRescue, r.adBlock, r.browserDark, r.dohMode, r.dohUrl, r.overlay], [false, false, true, 'custom', 'https://d/q', true]);
+    expect([r.slowRescue, r.adBlock, r.browserDark, r.dohMode, r.dohUrl, r.overlay], [false, true, true, 'custom', 'https://d/q', true]);
     final old = AppSettings.fromJson({'threads': 4});
-    expect([old.slowRescue, old.adBlock, old.dohMode, old.overlay], [true, true, 'off', false]);
+    expect([old.slowRescue, old.adBlock, old.dohMode, old.overlay], [true, false, 'off', false]);
     expect(AppSettings.fromJson({'doh': 'weird'}).dohMode, 'off');
   });
 
@@ -206,8 +206,10 @@ not a host
     await tapSwitch(tester, 'slow-rescue');
     expect(find.text('Slow-part rescue'), findsOneWidget);
     expect(s.manager.settings.slowRescue, isFalse);
-    await tapSwitch(tester, 'adblock');
+    // v1.9.1: AdBlock is off by default; the switch turns it on.
     expect(s.manager.settings.adBlock, isFalse);
+    await tapSwitch(tester, 'adblock');
+    expect(s.manager.settings.adBlock, isTrue);
     await tapSwitch(tester, 'browser-dark');
     expect(s.manager.settings.browserDark, isTrue);
     expect(find.text('Dark web pages'), findsOneWidget);

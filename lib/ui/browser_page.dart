@@ -85,6 +85,8 @@ class _Tab {
   // v1.9
   /// Native WebView identifier (Android), for the ad filter / desktop mode.
   int? wid;
+  /// v1.9.1: the native ad filter was installed on this tab's WebView.
+  bool hooked = false;
   /// Desktop / mobile User-Agent for this tab.
   bool desktop = false;
   /// Pop-ups / redirects to ad hosts blocked here on the current page.
@@ -120,7 +122,7 @@ class _BrowserPageState extends State<BrowserPage> {
   void initState() {
     super.initState();
     if (!_available) return;
-    AdBlockService.I.ensureLoaded(widget.services);
+    if (_adBlock) AdBlockService.I.ensureLoaded(widget.services);
     _newTab(initialUrl: widget.initialUrl, localFile: widget.localFile);
     _scan = Timer.periodic(const Duration(seconds: 4), (_) {
       _runScan();
@@ -138,12 +140,18 @@ class _BrowserPageState extends State<BrowserPage> {
     super.dispose();
   }
 
-  /// Installs the native ad filter on [tab] (Android 8+), after the list is loaded.
+  /// Installs the native ad filter on [tab] (Android 8+), after the list is
+  /// loaded, only while AdBlock is on (off by default). With AdBlock off and
+  /// nothing installed the tab's WebView is left exactly as the plugin made it.
+  /// Any failure leaves a working browser without blocking.
   Future<void> _attach(_Tab tab) async {
     final id = tab.wid;
     if (id == null) return;
-    await AdBlockService.I.ensureLoaded(widget.services);
-    await widget.services.browserAttach(id, adblock: _adBlock);
+    if (!_adBlock && !tab.hooked) return;
+    try {
+      if (_adBlock) await AdBlockService.I.ensureLoaded(widget.services);
+      tab.hooked = await widget.services.browserAttach(id, adblock: _adBlock) || tab.hooked;
+    } catch (_) {}
   }
 
   Future<void> _pollBlocked() async {
@@ -220,7 +228,9 @@ class _BrowserPageState extends State<BrowserPage> {
     c.getUserAgent().then((v) => tab.ua = v ?? '');
     final plat = c.platform;
     if (plat is AndroidWebViewController) {
-      tab.wid = plat.webViewIdentifier;
+      try {
+        tab.wid = plat.webViewIdentifier;
+      } catch (_) {}
       _attach(tab);
     }
     _tabs.add(tab);

@@ -2,7 +2,15 @@
 
 All notable changes to NeonDL (نئون دانلود). Versions follow `versionName (versionCode)`.
 
-## [1.9.0] (12) — 2026-12-21
+## [1.9.1] (13) — 2026-12-21
+
+First public release of the 1.9 line (1.9.0 (12) was a test build only).
+
+### Fixed
+- **Browser crash fix**: opening the built-in browser closed the app in the 1.9.0 test build. The ad filter wrapped the
+  WebView's chrome client with a type the WebView plugin refuses (it throws an error for anything but its own client).
+  The pop-up filter now uses the plugin's own client type, every hook falls back to the normal browser (no blocking)
+  on any failure instead of crashing, and nothing is hooked while the ad blocker is off.
 
 ### Added
 - **Slow-part rescue** (Settings → Download, on by default): in a multi-part HTTP(S) download, when a connection finishes
@@ -10,7 +18,7 @@ All notable changes to NeonDL (نئون دانلود). Versions follow `versionN
   slow part's remaining range is split by speed and the free connection takes the tail, so both finish together. A
   stalled connection hands over almost all of its range. Splits are saved like any other part, so resume, Refresh link
   and the per-connection progress bar keep working.
-- **Ad blocker in the built-in browser** (on by default): a bundled host list (derived from the AdAway list, CC BY 3.0)
+- **Ad blocker in the built-in browser** (off by default; turn it on in Settings → Browser): a bundled host list (derived from the AdAway list, CC BY 3.0)
   plus common web ad / pop-under networks blocks ad and tracker requests on the page (Android 8+), pop-up windows that
   open without a tap, and pages that redirect the tab to an ad host. Links you tap (including ones that open a new
   window) still open, and first-party content is never blocked. The browser menu shows how many requests were blocked

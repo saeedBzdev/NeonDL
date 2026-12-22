@@ -290,10 +290,16 @@ class MainActivity : FlutterActivity() {
                         AdBlockWeb.setHosts(call.argument<List<String>>("hosts") ?: emptyList())
                         result.success(AdBlockWeb.hostCount())
                     }
-                    "browserAttach" -> result.success(AdBlockWeb.attach(flutterEngine,
-                        (call.argument<Number>("id") ?: -1).toLong(), call.argument<Boolean>("adblock") ?: true))
-                    "browserDesktop" -> result.success(AdBlockWeb.setDesktop(flutterEngine,
-                        (call.argument<Number>("id") ?: -1).toLong(), call.argument<Boolean>("desktop") ?: false))
+                    // v1.9.1: the hooks never take the app down (Throwable, not just
+                    // Exception); a failure means a working browser without blocking.
+                    "browserAttach" -> result.success(try {
+                        AdBlockWeb.attach(flutterEngine,
+                            (call.argument<Number>("id") ?: -1).toLong(), call.argument<Boolean>("adblock") ?: false)
+                    } catch (t: Throwable) { false })
+                    "browserDesktop" -> result.success(try {
+                        AdBlockWeb.setDesktop(flutterEngine,
+                            (call.argument<Number>("id") ?: -1).toLong(), call.argument<Boolean>("desktop") ?: false)
+                    } catch (t: Throwable) { false })
                     "adblockCount" -> result.success(AdBlockWeb.count((call.argument<Number>("id") ?: -1).toLong()))
                     "adblockReset" -> { AdBlockWeb.reset((call.argument<Number>("id") ?: -1).toLong()); result.success(true) }
                     "browserDetach" -> { AdBlockWeb.detach((call.argument<Number>("id") ?: -1).toLong()); result.success(true) }

@@ -5,6 +5,7 @@ import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
 import android.os.Message
+import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.webkit.ClientCertRequest
@@ -24,6 +25,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugins.webviewflutter.WebChromeClientProxyApi
 import io.flutter.plugins.webviewflutter.WebViewFlutterAndroidExternalApi
 import java.io.ByteArrayInputStream
 import java.util.concurrent.ConcurrentHashMap
@@ -36,16 +38,28 @@ import java.util.concurrent.atomic.AtomicInteger
  * WebView of each tab (found by its identifier through the plugin's public
  * [WebViewFlutterAndroidExternalApi]) gets a delegating [WebViewClient] that
  * answers requests to listed ad hosts with an empty response in
- * shouldInterceptRequest, and a delegating [WebChromeClient] that refuses
+ * shouldInterceptRequest, and a delegating chrome client that refuses
  * pop-up windows opened without a user gesture. Every other callback goes to
  * the plugin's own clients unchanged, so navigation, progress, downloads and
  * file pickers keep working. Needs Android 8.0+ (getWebViewClient); older
  * versions keep the Dart-side blocking (pop-ups / redirects to ad hosts).
  *
+ * v1.9.1 — crash fix. webview_flutter_android 4.x's WebView
+ * (WebViewProxyApi.WebViewPlatformView) overrides setWebChromeClient and throws
+ * `AssertionError("Client must be a SecureWebChromeClient.")` for any other
+ * client. 1.9.0 installed a plain WebChromeClient wrapper, and an Error is not
+ * an Exception, so the app died as soon as the browser opened a tab. Now:
+ *  - the pop-up filter extends the plugin's SecureWebChromeClient and is only
+ *    installed when the current client is one (feature-detected);
+ *  - every hook runs inside `catch (Throwable)`; on any failure the plugin's
+ *    original clients are put back and the browser works without blocking;
+ *  - the filter is installed only when AdBlock is turned on (off by default).
+ *
  * Same matching rules as lib/core/adblock.dart: a host or a parent domain in
  * the list, never first-party (same site as the page).
  */
 object AdBlockWeb {
+    private const val TAG = "NeonDL.AdBlock"
     @Volatile private var hosts: Set<String> = emptySet()
     private val counts = ConcurrentHashMap<Long, AtomicInteger>()
     private val clients = ConcurrentHashMap<Long, BlockingClient>()
@@ -94,26 +108,60 @@ object AdBlockWeb {
 
     /**
      * Installs (or updates) the blocking clients on tab [id]. Returns true
-     * when native blocking is active for it.
+     * when native blocking is active for it. Never throws: on any failure the
+     * WebView keeps (or gets back) the plugin's own clients.
      */
     fun attach(engine: FlutterEngine, id: Long, enabled: Boolean): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val wv = webView(engine, id) ?: return false
-        val cur = wv.webViewClient
-        val bc = if (cur is BlockingClient) cur else BlockingClient(cur, id).also { wv.webViewClient = it }
-        bc.enabled = enabled
-        clients[id] = bc
-        val chrome = wv.webChromeClient
-        if (chrome != null && chrome !is BlockingChrome) wv.webChromeClient = BlockingChrome(chrome, bc)
+        val origClient: WebViewClient
+        val origChrome: WebChromeClient?
+        try {
+            origClient = wv.webViewClient
+            origChrome = wv.webChromeClient
+        } catch (t: Throwable) {
+            Log.w(TAG, "attach: cannot read the WebView clients, ad filter off", t)
+            return false
+        }
+        val existing = origClient as? BlockingClient
+        if (existing == null && !enabled) return false // nothing installed, nothing to turn off
+        val bc: BlockingClient
+        try {
+            bc = existing ?: BlockingClient(origClient, id).also { wv.webViewClient = it }
+            bc.enabled = enabled
+            clients[id] = bc
+        } catch (t: Throwable) {
+            Log.w(TAG, "attach: WebViewClient hook failed, ad filter off", t)
+            clients.remove(id)
+            try { if (wv.webViewClient !== origClient) wv.webViewClient = origClient } catch (_: Throwable) {}
+            return false
+        }
+        // Pop-up filter: optional. The plugin's WebView only accepts its own
+        // SecureWebChromeClient type, so wrap only when that is what it has.
+        try {
+            when (origChrome) {
+                is BlockingChrome -> origChrome.client = bc
+                is WebChromeClientProxyApi.SecureWebChromeClient -> wv.webChromeClient = BlockingChrome(origChrome, bc)
+                else -> Log.i(TAG, "attach: unknown WebChromeClient ${origChrome?.javaClass?.name}, pop-up filter off")
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "attach: WebChromeClient hook failed, pop-up filter off", t)
+            try { if (origChrome != null) wv.webChromeClient = origChrome } catch (_: Throwable) {}
+        }
         return true
     }
 
     /** Desktop mode: wide viewport + zoomed-out overview, like a desktop browser. */
-    fun setDesktop(engine: FlutterEngine, id: Long, desktop: Boolean): Boolean {
-        val wv = webView(engine, id) ?: return false
-        wv.settings.useWideViewPort = desktop
-        wv.settings.loadWithOverviewMode = true
-        return true
+    fun setDesktop(engine: FlutterEngine, id: Long, desktop: Boolean): Boolean = try {
+        val wv = webView(engine, id)
+        if (wv == null) false else {
+            wv.settings.useWideViewPort = desktop
+            wv.settings.loadWithOverviewMode = true
+            true
+        }
+    } catch (t: Throwable) {
+        Log.w(TAG, "setDesktop failed", t)
+        false
     }
 
     /** Forwards everything to the plugin's client; blocks ad sub-resources. */
@@ -124,20 +172,24 @@ object AdBlockWeb {
         private val empty get() = WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-            if (enabled && !request.isForMainFrame && shouldBlock(request.url, pageHost)) {
-                bump(id)
-                return empty
+            try {
+                if (enabled && !request.isForMainFrame && shouldBlock(request.url, pageHost)) {
+                    bump(id)
+                    return empty
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "shouldInterceptRequest filter failed, request allowed", t)
             }
             return inner.shouldInterceptRequest(view, request)
         }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-            pageHost = try { Uri.parse(url ?: "").host ?: "" } catch (_: Exception) { "" }
+            pageHost = try { Uri.parse(url ?: "").host ?: "" } catch (_: Throwable) { "" }
             inner.onPageStarted(view, url, favicon)
         }
 
         override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-            try { Uri.parse(url ?: "").host?.let { if (it.isNotEmpty()) pageHost = it } } catch (_: Exception) {}
+            try { Uri.parse(url ?: "").host?.let { if (it.isNotEmpty()) pageHost = it } } catch (_: Throwable) {}
             inner.doUpdateVisitedHistory(view, url, isReload)
         }
 
@@ -178,12 +230,30 @@ object AdBlockWeb {
             inner.onRenderProcessGone(view, detail)
     }
 
-    /** Forwards everything to the plugin's chrome client; refuses pop-ups without a user gesture. */
-    class BlockingChrome(private val inner: WebChromeClient, private val client: BlockingClient) : WebChromeClient() {
-        override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean {
-            if (client.enabled && !isUserGesture) {
-                bump(client.id)
-                return false
+    /**
+     * Forwards everything to the plugin's chrome client; refuses pop-ups
+     * without a user gesture. Extends the plugin's SecureWebChromeClient
+     * because its WebView rejects (AssertionError) any other chrome client.
+     */
+    class BlockingChrome(
+        private val inner: WebChromeClientProxyApi.SecureWebChromeClient,
+        @Volatile var client: BlockingClient,
+    ) : WebChromeClientProxyApi.SecureWebChromeClient() {
+        // The plugin's WebView hands its current WebViewClient to the chrome
+        // client (for window.open); the wrapped client needs it too.
+        override fun setWebViewClient(webViewClient: WebViewClient) {
+            super.setWebViewClient(webViewClient)
+            inner.setWebViewClient(webViewClient)
+        }
+
+        override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+            try {
+                if (client.enabled && !isUserGesture) {
+                    bump(client.id)
+                    return false
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "onCreateWindow filter failed, window allowed", t)
             }
             return inner.onCreateWindow(view, isDialog, isUserGesture, resultMsg)
         }
