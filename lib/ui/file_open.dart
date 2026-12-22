@@ -47,7 +47,8 @@ Future<String> openPathWithFeedback(BuildContext context, Services s, String pat
   if (kind == FileSystemEntityType.notFound) {
     r = 'missing';
   } else if (kind == FileSystemEntityType.directory) {
-    r = 'dir';
+    // Windows: a folder (e.g. a multi-file torrent) opens in Explorer.
+    r = s.isWindows ? (await s.showInFolder(path) ? 'ok' : 'dir') : 'dir';
   } else {
     mime = await detectMime(path);
     r = await s.openFile(path, mime, title: tr('باز کردن با'));

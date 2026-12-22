@@ -15,6 +15,8 @@ import 'core/store.dart';
 import 'notifications.dart';
 import 'widget_bridge.dart';
 import 'l10n/l10n.dart';
+import 'win/win_notifications.dart';
+import 'win/win_platform.dart';
 
 class Services {
   Services._();
@@ -49,6 +51,9 @@ class Services {
   /// Taps on download notifications: {'id': task id, 'path': file to open or null}.
   Stream<Map<String, String?>> get openRequests => _open.stream;
   DownloadNotifications? notifications;
+
+  /// Windows: toast notifications + taskbar progress (null elsewhere).
+  WinNotifications? winNotifications;
 
   /// null = not checked yet; false = notifications disabled in system
   /// settings (the Downloads page shows a warning then). Updated at
@@ -86,6 +91,7 @@ class Services {
   /// installed, otherwise the browser) via a plain ACTION_VIEW intent on
   /// channel `neondl/system`. Returns false if nothing could open it.
   Future<bool> openUrl(String url) async {
+    if (isWindows) return WinPlatform.openUrl(url);
     if (!isAndroid) return false;
     try {
       return await _ch.invokeMethod<bool>('openUrl', {'url': url}) ?? false;
@@ -109,6 +115,7 @@ class Services {
   Future<String> openFile(String path, String mime, {String? title}) async {
     final o = fileOpenerOverride;
     if (o != null) return o(path, mime);
+    if (isWindows) return WinPlatform.openFile(path);
     if (!isAndroid) return 'unsupported';
     try {
       return await _ch.invokeMethod<String>('openFile', {'path': path, 'mime': mime, 'title': title}) ?? 'error:null';
@@ -133,11 +140,15 @@ class Services {
   bool _fgsRunning = false;
   bool _fgsBusy = false;
   bool isAndroid = false;
+
+  /// Windows desktop build (toasts, shell open, file dialogs).
+  bool isWindows = false;
   String dataDir = '';
   String archiveDir = '';
 
   Future<void> init() async {
     isAndroid = Platform.isAndroid;
+    isWindows = Platform.isWindows;
     final support = await getApplicationSupportDirectory();
     dataDir = support.path;
     try {
@@ -188,6 +199,9 @@ class Services {
       widgetBridge = HomeWidgetBridge(manager)..start();
       // v1.9: keep the native floating-window switch in step with the setting.
       unawaited(setOverlay(manager.settings.overlay));
+    } else if (isWindows) {
+      winNotifications = WinNotifications(manager, onOpen: _open.add);
+      await winNotifications!.start();
     }
   }
 
@@ -215,6 +229,7 @@ class Services {
   /// System file picker (SAF ACTION_OPEN_DOCUMENT, text/plain). Returns the
   /// file's text, or null if the user cancelled. Throws if it can't be read.
   Future<String?> pickTextFile() async {
+    if (isWindows) return WinPlatform.pickText(extensions: const ['txt', 'csv', 'lst']);
     if (!isAndroid) return null;
     return _ch.invokeMethod<String>('pickTextFile');
   }
@@ -222,6 +237,7 @@ class Services {
   /// Backup picker (v1.8.5): SAF open-document accepting JSON + text.
   /// Returns the file's text, or null if cancelled. Throws if unreadable.
   Future<String?> pickBackupFile() async {
+    if (isWindows) return WinPlatform.pickText(extensions: const ['json', 'txt'], label: 'Backup');
     if (!isAndroid) return null;
     return _ch.invokeMethod<String>('pickBackupFile');
   }
@@ -230,6 +246,7 @@ class Services {
   /// suggested [name]; writes [text] where the user chooses. Returns true
   /// when written, false when cancelled/failed or off Android.
   Future<bool> saveTextFile(String name, String text) async {
+    if (isWindows) return WinPlatform.saveText(name, text);
     if (!isAndroid) return false;
     try {
       return await _ch.invokeMethod<bool>('saveTextFile', {'name': name, 'text': text}) ?? false;
@@ -255,6 +272,7 @@ class Services {
 
   /// Default folder: public Download/NeonDL if writable, else app-specific.
   Future<String> defaultSaveDir() async {
+    if (Platform.isWindows) return WinPlatform.defaultSaveDir();
     if (!Platform.isAndroid) return '${(await getApplicationDocumentsDirectory()).path}/NeonDL';
     try {
       final pub = await _ch.invokeMethod<String>('publicDownloads');
@@ -271,6 +289,19 @@ class Services {
     final d = Directory('${(ext ?? await getApplicationDocumentsDirectory()).path}/Download');
     await d.create(recursive: true);
     return d.path;
+  }
+
+  /// Folder picker for the save folder (Windows). Null when cancelled or
+  /// unavailable (Android uses a typed path).
+  Future<String?> pickFolder({String? initial}) async {
+    if (!isWindows) return null;
+    return WinPlatform.pickFolder(initial: initial);
+  }
+
+  /// Shows a finished download in Explorer (Windows only).
+  Future<bool> showInFolder(String path) async {
+    if (!isWindows) return false;
+    return WinPlatform.showInFolder(path);
   }
 
   Future<bool> canWrite(String dir) async {
@@ -342,6 +373,7 @@ class Services {
   }
 
   Future<bool> requestAllFilesAccess() async {
+    if (!isAndroid) return false;
     try {
       final s = await Permission.manageExternalStorage.request();
       return s.isGranted;
@@ -351,6 +383,7 @@ class Services {
   }
 
   Future<bool> isIgnoringBattery() async {
+    if (!isAndroid) return true;
     try {
       return await _ch.invokeMethod<bool>('isIgnoringBatteryOptimizations') ?? true;
     } catch (_) {
@@ -359,18 +392,21 @@ class Services {
   }
 
   Future<void> requestIgnoreBattery() async {
+    if (!isAndroid) return;
     try {
       await _ch.invokeMethod('requestIgnoreBatteryOptimizations');
     } catch (_) {}
   }
 
   Future<void> openAutostart() async {
+    if (!isAndroid) return;
     try {
       await _ch.invokeMethod('openAutostart');
     } catch (_) {}
   }
 
   Future<String> manufacturer() async {
+    if (!isAndroid) return '';
     try {
       return (await _ch.invokeMethod<String>('manufacturer') ?? '').toLowerCase();
     } catch (_) {

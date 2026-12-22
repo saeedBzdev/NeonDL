@@ -38,6 +38,15 @@ First public release of the 1.9 line (1.9.0 (12) was a test build only).
 - The multi-segment progress bar now moves smoothly between updates (animated only while downloading, nothing runs
   when paused or idle), with a neon glow on the parts that are moving, in all three styles.
 
+### Windows (NeonDL-Setup-v1.9.1-x64.exe)
+- The Windows build now has the 1.9 features that run on the shared code: **slow-part rescue**, **Secure DNS (DoH)**
+  (Settings → Network), the **animated multi-segment progress bar** in the downloads table, and **dark web pages** in the
+  built-in browser (WebView2).
+- **Ad blocker** on Windows blocks pages that redirect the tab or open pop-ups to ad hosts and hides empty ad slots;
+  per-request blocking of ads inside a page is Android-only (it needs the Android WebView filter).
+- Android-only, hidden on Windows: the **floating window** (draws over other apps) and the per-tab **Desktop site**
+  switch (WebView2 already loads the desktop site).
+
 ## [1.8.5] (11) — 2026-12-13
 
 ### Added

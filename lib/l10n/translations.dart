@@ -511,4 +511,10 @@ const Map<String, List<String>> kTranslations = {
   'پنجره‌ی شناور روی برنامه‌های دیگر': ['Floating window over other apps', 'نافذة عائمة فوق التطبيقات الأخرى', '在其他应用上层显示悬浮窗'],
   'کوچک کردن': ['Minimize', 'تصغير', '最小化'],
   'نئون دانلود یک پنجره‌ی کوچک و جابه‌جاشدنی روی برنامه‌های دیگر نشان می‌دهد: دانلودهای فعال با سرعت و درصد، مکث/ادامه‌ی همه و افزودن لینک از کلیپ‌بورد. برای این کار اندروید اجازه‌ی «نمایش روی برنامه‌های دیگر» را می‌خواهد؛ در صفحه‌ی بعد آن را برای نئون دانلود روشن کن. هر وقت خواستی می‌توانی اینجا خاموشش کنی.': ['NeonDL shows a small window you can drag over other apps: active downloads with speed and progress, pause/resume all, and add a link from the clipboard. Android needs the “Display over other apps” permission for this; turn it on for NeonDL on the next screen. You can turn the window off here at any time.', 'يعرض NeonDL نافذة صغيرة يمكن سحبها فوق التطبيقات الأخرى: التنزيلات النشطة مع السرعة والتقدّم، وإيقاف/استئناف الكل، وإضافة رابط من الحافظة. يحتاج Android لذلك إلى إذن «الظهور فوق التطبيقات الأخرى»؛ فعّله لـ NeonDL في الشاشة التالية. يمكنك إيقاف النافذة من هنا في أي وقت.', 'NeonDL 会在其他应用上层显示一个可拖动的小窗口：进行中的下载及速度和进度、全部暂停/继续，以及从剪贴板添加链接。为此 Android 需要“显示在其他应用上层”权限；请在下一个页面为 NeonDL 开启。你可以随时在这里关闭悬浮窗。'],
+  'انتخاب پوشه…': ['Choose folder…', 'اختيار مجلد…', '选择文件夹…'],
+  'زمان باقی': ['Time left', 'الوقت المتبقي', '剩余时间'],
+  'سرعت': ['Speed', 'السرعة', '速度'],
+  'وضعیت': ['Status', 'الحالة', '状态'],
+  'نمایش در پوشه': ['Show in folder', 'إظهار في المجلد', '在文件夹中显示'],
+  'مرورگر داخلی به Microsoft Edge WebView2 Runtime نیاز دارد؛ آن را از سایت مایکروسافت نصب کن.': ['The in-app browser needs the Microsoft Edge WebView2 Runtime; install it from Microsoft\'s website.', 'يحتاج المتصفح الداخلي إلى Microsoft Edge WebView2 Runtime؛ ثبّته من موقع مايكروسوفت.', '内置浏览器需要 Microsoft Edge WebView2 Runtime，请从微软官网安装。'],
 };

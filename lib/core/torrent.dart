@@ -180,7 +180,7 @@ class TorrentRunner {
     final wanted = wantedPieces(files, selected, model.pieceLength, model.pieces.length);
     task.totalBytes = selected.fold<int>(0, (a, i) => a + files[i].length);
     await Directory(task.saveDir).create(recursive: true);
-    final t = TorrentTask.newTask(model, '${task.saveDir}/', false, all ? null : WantedPieceSelector(wanted));
+    final t = TorrentTask.newTask(model, '${task.saveDir}${Platform.pathSeparator}', false, all ? null : WantedPieceSelector(wanted));
     final l = t.createListener();
     l.on<TaskCompleted>((_) {
       if (!_done.isCompleted) _done.complete();

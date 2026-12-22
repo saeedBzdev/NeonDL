@@ -1,0 +1,151 @@
+# NeonDL for Windows: release build + Inno Setup installer, uploaded as a
+# workflow artifact. Runs manually (workflow_dispatch) or on a push to the
+# `windows` branch (workflow_dispatch needs the file on the default branch).
+# No tag trigger, no release is created.
+# WebView2 (in-app browser) ships with Windows 10/11 and is not bundled.
+name: Build Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      FLUTTER_VERSION: '3.50.1'
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      # flutter_inappwebview_windows downloads WebView2 / WIL headers with nuget.
+      - uses: nuget/setup-nuget@v2
+
+      - name: Version from pubspec
+        id: ver
+        shell: pwsh
+        run: |
+          $line = Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)\+([0-9]+)' | Select-Object -First 1
+          $v = $line.Matches[0].Groups[1].Value
+          $c = $line.Matches[0].Groups[2].Value
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "code=$c" >> $env:GITHUB_OUTPUT
+          Write-Host "NeonDL $v ($c)"
+
+      - name: flutter pub get
+        run: |
+          flutter config --enable-windows-desktop
+          flutter pub get
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Check build output
+        shell: pwsh
+        run: |
+          $dir = "build\windows\x64\runner\Release"
+          if (-not (Test-Path "$dir\NeonDL.exe")) { Write-Error "NeonDL.exe missing"; exit 1 }
+          Get-ChildItem $dir -Recurse | Where-Object { -not $_.PSIsContainer } |
+            Select-Object @{n='File';e={$_.FullName.Substring((Resolve-Path $dir).Path.Length+1)}}, Length | Format-Table -AutoSize
+          (Get-Item "$dir\NeonDL.exe").VersionInfo | Format-List ProductName, ProductVersion, FileVersion
+
+      # Optional: launch the app once and capture the screen (UI preview).
+      - name: Screenshots of the running app
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path build\installer\shots | Out-Null
+          $p = Start-Process -FilePath "build\windows\x64\runner\Release\NeonDL.exe" -PassThru
+          Start-Sleep -Seconds 15
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System; using System.Runtime.InteropServices;
+          public static class U {
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+          }
+          "@
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("build\installer\shots\$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+          }
+          function Click($x, $y) {
+            [U]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200
+            [U]::mouse_event(2,0,0,0,0); [U]::mouse_event(4,0,0,0,0)
+          }
+          $p.Refresh(); [U]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+          Shot "1-downloads"
+          Copy-Item "build\installer\shots\1-downloads.png" "build\installer\NeonDL-windows-screenshot.png"
+          # add a public test file via clipboard (Ctrl+V adds a link)
+          Set-Clipboard -Value "https://ash-speed.hetzner.com/100MB.bin"
+          Click 640 300; Start-Sleep -Milliseconds 500
+          [System.Windows.Forms.SendKeys]::SendWait("^v"); Start-Sleep -Seconds 4
+          Shot "2-addlink"
+          [System.Windows.Forms.SendKeys]::SendWait("{ENTER}"); Start-Sleep -Seconds 6
+          Shot "3-downloading"
+          [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep -Milliseconds 500
+          Click 98 184; Start-Sleep -Seconds 8; Shot "4-browser"
+          Click 101 328; Start-Sleep -Seconds 3; Shot "5-analytics"
+          Click 98 376; Start-Sleep -Seconds 3; Shot "6-settings"
+          Click 95 232; Start-Sleep -Seconds 3; Shot "7-torrent"
+          Write-Host "app running: $(-not $p.HasExited)"
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          # Persian installer language (unofficial Inno translation), if reachable.
+          $fa = @()
+          try {
+            Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/Persian.isl" -OutFile "windows\installer\Persian.isl"
+            if ((Get-Item "windows\installer\Persian.isl").Length -gt 1000) { $fa = @("/DWithPersian") }
+          } catch { Write-Host "::warning::Persian.isl not available; English-only installer" }
+          $src = (Resolve-Path "build\windows\x64\runner\Release").Path
+          New-Item -ItemType Directory -Force -Path build\installer | Out-Null
+          $out = (Resolve-Path "build\installer").Path
+          & $iscc "/DAppVersion=${{ steps.ver.outputs.version }}" "/DSourceDir=$src" "/DOutputDir=$out" @fa "windows\installer\neondl.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Checksum
+        id: exe
+        shell: pwsh
+        run: |
+          $f = "build\installer\NeonDL-Setup-v${{ steps.ver.outputs.version }}-x64.exe"
+          if (-not (Test-Path $f)) { Write-Error "installer missing"; exit 1 }
+          $h = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
+          "$h  NeonDL-Setup-v${{ steps.ver.outputs.version }}-x64.exe" | Out-File -Encoding ascii "$f.sha256"
+          Write-Host "$f  $((Get-Item $f).Length) bytes  sha256 $h"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NeonDL-Setup-v${{ steps.ver.outputs.version }}-x64
+          path: |
+            build/installer/NeonDL-Setup-v${{ steps.ver.outputs.version }}-x64.exe
+            build/installer/NeonDL-Setup-v${{ steps.ver.outputs.version }}-x64.exe.sha256
+            build/installer/NeonDL-windows-screenshot.png
+            build/installer/shots/*.png
+          if-no-files-found: error
