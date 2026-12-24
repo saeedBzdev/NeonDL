@@ -6,7 +6,7 @@
 
 **NeonDL — Download Manager for Android**
 
-[![Version](https://img.shields.io/badge/version-1.9.0-00e5ff?style=flat-square)](https://github.com/saeedBzdev/NeonDL/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.9.1-00e5ff?style=flat-square)](https://github.com/saeedBzdev/NeonDL/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Android%207.0%2B%20%28arm64%29-3ddc84?style=flat-square&logo=android&logoColor=white)](https://github.com/saeedBzdev/NeonDL/releases/latest)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev)
 [![License: MIT](https://img.shields.io/badge/license-MIT-ff4081?style=flat-square)](LICENSE)
@@ -62,7 +62,7 @@
 
 ### ⬇️ دانلود
 
-آخرین نسخه را از بخش [**Releases**](https://github.com/saeedBzdev/NeonDL/releases/latest) دانلود کنید (`NeonDL-v1.9.0-arm64.apk`) و نصب کنید.
+آخرین نسخه را از بخش [**Releases**](https://github.com/saeedBzdev/NeonDL/releases/latest) دانلود کنید (`NeonDL-v1.9.1-arm64.apk`) و نصب کنید.
 
 **پیش‌نیاز:** اندروید ۷.۰ (API 24) یا بالاتر، پردازنده **arm64-v8a** (تقریباً همه گوشی‌های امروزی).
 
@@ -129,7 +129,7 @@ See the [screenshot table above](#-تصاویر) — home (Neon Dark & Liquid Gl
 
 ### ⬇️ Download
 
-Get the latest APK from [**Releases**](https://github.com/saeedBzdev/NeonDL/releases/latest) (`NeonDL-v1.9.0-arm64.apk`).
+Get the latest APK from [**Releases**](https://github.com/saeedBzdev/NeonDL/releases/latest) (`NeonDL-v1.9.1-arm64.apk`).
 
 **Requirements:** Android 7.0 (API 24) or newer, **arm64-v8a** device (virtually every modern phone).
 
