@@ -1,11 +1,10 @@
 <div align="center">
 
-<img src="docs/logo.png" alt="NeonDL logo" width="128" height="128">
+<img src="docs/logo.png" alt="NeonDL — Download Manager for Android logo" width="128" height="128">
 
-# نئون دانلود · NeonDL
+# نئون دانلود (NeonDL) — مدیر دانلود اندروید
 
-**مدیر دانلود سریع و کامل برای اندروید**<br>
-**A fast, full-featured download manager for Android**
+**NeonDL — Download Manager for Android**
 
 [![Version](https://img.shields.io/badge/version-1.9.0-00e5ff?style=flat-square)](https://github.com/saeedBzdev/NeonDL/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Android%207.0%2B%20%28arm64%29-3ddc84?style=flat-square&logo=android&logoColor=white)](https://github.com/saeedBzdev/NeonDL/releases/latest)
@@ -14,6 +13,8 @@
 [![Telegram](https://img.shields.io/badge/Telegram-@neonappsupdate-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/neonappsupdate)
 
 [**⬇️ دانلود آخرین نسخه / Download latest APK**](https://github.com/saeedBzdev/NeonDL/releases/latest)
+
+[🌐 وب‌سایت / Website](https://saeedbzdev.github.io/) · [NeonDL در سایت / NeonDL on the site](https://saeedbzdev.github.io/#neondl)
 
 [فارسی](#فارسی) · [English](#english)
 
@@ -25,7 +26,7 @@
 
 ## فارسی
 
-**نئون دانلود** یک مدیر دانلود کامل و سریع برای اندروید است: فایل‌ها را چندبخشی و با قابلیت ادامه دانلود می‌کند، ویدیوهای استریم و تورنت را می‌گیرد و با مرورگر داخلی، زمان‌بندی و ارسال لینک از کامپیوتر کار را ساده می‌کند. با Flutter ساخته شده و رابط آن به چهار زبان فارسی، انگلیسی، عربی و چینی در دسترس است.
+**نئون دانلود (NeonDL) — مدیر دانلود اندروید**: یک مدیر دانلود کامل و سریع برای اندروید که فایل‌ها را چندبخشی و با قابلیت ادامه دانلود می‌کند، ویدیوهای استریم و تورنت را می‌گیرد و با مرورگر داخلی، زمان‌بندی و ارسال لینک از کامپیوتر کار را ساده می‌کند. با Flutter ساخته شده و رابط آن به چهار زبان فارسی، انگلیسی، عربی و چینی در دسترس است.
 
 ### ✨ امکانات
 
@@ -97,7 +98,7 @@ flutter build apk --release --target-platform android-arm64
 
 ## English
 
-**NeonDL** is a fast, full-featured download manager for Android: it downloads files in parallel segments with resume, grabs streaming videos and torrents, and makes things easy with a built-in browser, scheduling and sending links from your computer. Built with Flutter, with the UI in Persian, English, Arabic and Simplified Chinese.
+**NeonDL — Download Manager for Android**: it downloads files in parallel segments with resume, grabs streaming videos and torrents, and makes things easy with a built-in browser, scheduling and sending links from your computer. Built with Flutter, with the UI in Persian, English, Arabic and Simplified Chinese.
 
 ### ✨ Features
 
