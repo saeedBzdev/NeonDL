@@ -49,6 +49,12 @@ class NeonApp : Application() {
     fun ensureEngine(): FlutterEngine {
         FlutterEngineCache.getInstance().get(ENGINE_ID)?.let { return it }
         val engine = FlutterEngine(this)
+        // v2.0: Keystore crypto for stored secrets (see Crypto.kt). Registered
+        // on the process-wide engine so the manager can encrypt/decrypt while
+        // no activity exists; a failure here just leaves secrets in plain text.
+        try {
+            MethodChannel(engine.dartExecutor.binaryMessenger, "neondl/crypto").setMethodCallHandler(Crypto.handler)
+        } catch (_: Exception) {}
         val ch = MethodChannel(engine.dartExecutor.binaryMessenger, "neondl/notify")
         ch.setMethodCallHandler { call, result ->
             try {

@@ -627,6 +627,7 @@ class _SegmentedNeonBarState extends State<SegmentedNeonBar> with SingleTickerPr
 /// Plain bar, or one segment per connection while a multi-part download is
 /// unfinished ([parts] from `partProgress()`; null → plain bar). [active]
 /// (downloading) turns on the smooth animation and glow of the segments.
+/// v2.0: value changes animate with a spring-like curve (Apple-style polish).
 class TaskProgressBar extends StatelessWidget {
   final double value;
   final List<double>? parts;
@@ -641,7 +642,15 @@ class TaskProgressBar extends StatelessWidget {
     if (!indeterminate && ps != null && ps.length > 1) {
       return SegmentedNeonBar(ps, key: const ValueKey('segmented-bar'), color: color, active: active);
     }
-    return NeonBar(value, key: const ValueKey('plain-bar'), color: color, indeterminate: indeterminate);
+    final clamped = value.clamp(0.0, 1.0);
+    return TweenAnimationBuilder<double>(
+      key: const ValueKey('plain-bar'),
+      tween: Tween<double>(begin: 0, end: clamped),
+      // spring-ish settle (slight overshoot, clamped inside the bar below)
+      curve: Curves.easeOutBack,
+      duration: const Duration(milliseconds: 450),
+      builder: (c, v, _) => NeonBar(v.clamp(0.0, 1.0), color: color, indeterminate: indeterminate),
+    );
   }
 }
 

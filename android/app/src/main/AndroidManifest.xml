@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- v2.0: exact alarm fallback for resume-after-boot (BootReceiver). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"
         tools:ignore="ScopedStorage" />
@@ -25,7 +27,11 @@
         android:name=".NeonApp"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:usesCleartextTraffic="true"
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:requestLegacyExternalStorage="true">
         <!-- Monochrome small icon for the foreground-service notification
              (flutter_foreground_task NotificationIcon.metaDataName). -->
@@ -74,10 +80,12 @@
 
         <receiver android:name=".NotifActionReceiver" android:exported="false" />
 
-        <!-- v1.8: home-screen widget (active downloads, Pause all / Resume all / Add). -->
+        <!-- v1.8: home-screen widget (active downloads, Pause all / Resume all / Add).
+             v2.0: exported=false — APPWIDGET_UPDATE is a protected system
+             broadcast, so other apps cannot trigger the widget anymore. -->
         <receiver
             android:name=".NeonWidgetProvider"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -121,7 +129,10 @@
                 android:resource="@xml/neondl_file_paths" />
         </provider>
 
-        <receiver android:name=".BootReceiver" android:exported="true">
+        <!-- v2.0: exported=false — BOOT_COMPLETED / MY_PACKAGE_REPLACED are
+             protected system broadcasts, so no other app can trigger the boot
+             resume (or our alarm fallback action) directly. -->
+        <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

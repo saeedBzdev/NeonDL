@@ -47,12 +47,14 @@ void main() {
       }
     });
 
-    test('language codes round-trip and unknown codes fall back to Persian', () {
+    test('language codes round-trip and unknown codes fall back to the app default (en)', () {
       for (final l in AppLang.values) {
         expect(langFromCode(l.name), l);
       }
-      expect(langFromCode('de'), AppLang.fa);
-      expect(langFromCode(null), AppLang.fa);
+      // v2.0: the default app language is English (AppSettings default), so
+      // unknown / missing codes fall back to en, not fa.
+      expect(langFromCode('de'), AppLang.en);
+      expect(langFromCode(null), AppLang.en);
     });
 
     test('every tr() string used in lib/ has en/ar/zh translations', () {

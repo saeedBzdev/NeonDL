@@ -11,12 +11,17 @@ import 'package:dtorrent_tracker/dtorrent_tracker.dart';
 
 import 'engine.dart' show DownloadError;
 import 'models.dart';
+import 'sanitize.dart';
 
 class MagnetInfo {
   final String infoHash; // 40-char lowercase hex
   final String? name;
   final List<Uri> trackers;
   MagnetInfo(this.infoHash, this.name, this.trackers);
+
+  /// v2.0: display / file name from the `dn=` param, sanitized (the magnet
+  /// link is untrusted input and must never produce a path escape).
+  String get safeName => sanitizePathName(name ?? infoHash);
 }
 
 const _b32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -174,6 +179,19 @@ class TorrentRunner {
 
   Future<void> run() async {
     final model = _model = await Torrent.parseFromFile(task.torrentFile!);
+    // v2.0: torrent metadata is untrusted. Every file path in the torrent must
+    // be a plain relative path with no traversal; refuse the task otherwise.
+    for (final f in model.files) {
+      if (!f.path.split(RegExp(r'[/\\]')).every((c) => c.isEmpty || (c != '.' && c != '..' && !c.startsWith('/')) ) ||
+          f.path.startsWith('/') ||
+          f.path.contains('..')) {
+        throw DownloadError('Unsafe file path in torrent: ${f.path}', retryable: false);
+      }
+      final resolved = await safeJoinInDir(task.saveDir, f.path);
+      if (resolved == null) {
+        throw DownloadError('Unsafe file path in torrent: ${f.path}', retryable: false);
+      }
+    }
     final files = [for (final f in model.files) (offset: f.offset, length: f.length)];
     final all = task.torrentSelected.isEmpty || task.torrentSelected.length == files.length;
     final selected = all ? [for (var i = 0; i < files.length; i++) i] : task.torrentSelected;
@@ -234,7 +252,9 @@ class TorrentRunner {
       // remove partial files that were only touched by boundary pieces
       for (var i = 0; i < model.files.length; i++) {
         if (selected.contains(i)) continue;
-        final f = File('${task.saveDir}/${model.files[i].path}');
+        final p = await safeJoinInDir(task.saveDir, model.files[i].path);
+        if (p == null) continue;
+        final f = File(p);
         try {
           if (await f.exists()) await f.delete();
         } catch (_) {}

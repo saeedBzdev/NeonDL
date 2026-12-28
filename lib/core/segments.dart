@@ -140,10 +140,10 @@ String fileNameFromUrl(String url) {
 String sanitizeFileName(String s) {
   var r = s.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '_').trim();
   if (r.startsWith('.')) r = '_$r';
-  if (r.length > 180) {
+  if (r.length > 150) {
     final dot = r.lastIndexOf('.');
     final ext = dot > 0 && r.length - dot <= 10 ? r.substring(dot) : '';
-    r = r.substring(0, 180 - ext.length) + ext;
+    r = r.substring(0, 150 - ext.length) + ext;
   }
   return r.isEmpty ? 'download' : r;
 }

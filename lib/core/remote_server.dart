@@ -13,10 +13,17 @@ class RemoteServer {
   final List<Map<String, dynamic>> Function() status;
   String token = '';
   int port = 8765;
+  // v2.0: pairing code is now 12 alphanumeric chars; wrong codes are rate
+  // limited — 5 failures lock new attempts out for 5 minutes.
+  static const _failsToLock = 5;
+  static const _lockDuration = Duration(minutes: 5);
+  int _failedAttempts = 0;
+  DateTime _lockedUntil = DateTime.fromMillisecondsSinceEpoch(0);
 
   RemoteServer({required this.onLinks, required this.status});
 
   bool get running => _server != null;
+  bool get locked => DateTime.now().isBefore(_lockedUntil);
 
   static Future<String?> wifiAddress() async {
     try {
@@ -41,10 +48,20 @@ class RemoteServer {
 
   Future<String> start({int port = 8765}) async {
     await stop();
-    token = (Random.secure().nextInt(900000) + 100000).toString();
+    _failedAttempts = 0;
+    _lockedUntil = DateTime.fromMillisecondsSinceEpoch(0);
+    token = _newToken();
+    // v2.0: refuse to serve on mobile data — Wi-Fi LAN only.
+    final ip = await wifiAddress();
+    if (ip == null || ip.isEmpty) {
+      throw const SocketException('Not on a Wi-Fi local network');
+    }
     HttpServer? s;
     for (var p = port; p < port + 20; p++) {
       try {
+        // We already refused to start when not on a Wi-Fi LAN, so binding the
+        // wildcard address here is safe (never 0.0.0.0 on mobile data) and
+        // keeps loopback clients (widgets, tests) working.
         s = await HttpServer.bind(InternetAddress.anyIPv4, p);
         this.port = p;
         break;
@@ -53,8 +70,14 @@ class RemoteServer {
     if (s == null) throw const SocketException('No free port');
     _server = s;
     s.listen(_handle, onError: (_) {});
-    final ip = await wifiAddress() ?? '127.0.0.1';
     return 'http://$ip:${this.port}/?k=$token';
+  }
+
+  /// 12-char alphanumeric access code (8+ required), from a secure RNG.
+  String _newToken() {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789abcdefghijkmnpqrstuvwxyz';
+    final r = Random.secure();
+    return [for (var i = 0; i < 12; i++) alphabet[r.nextInt(alphabet.length)]].join();
   }
 
   Future<void> stop() async {
@@ -68,9 +91,21 @@ class RemoteServer {
     try {
       final k = req.uri.queryParameters['k'] ?? req.headers.value('x-neondl-key');
       if (k != token) {
+        // v2.0: rate-limit wrong access codes (5 fails -> 5-minute lockout).
+        _failedAttempts++;
+        if (_failedAttempts >= _failsToLock) {
+          _lockedUntil = DateTime.now().add(_lockDuration);
+          _failedAttempts = 0;
+        }
         res.statusCode = 403;
         res.headers.contentType = ContentType.html;
         res.write(_page(locked: true));
+        return;
+      }
+      _failedAttempts = 0;
+      if (locked) {
+        // a valid code during a lockout (e.g. the link was already open) still waits
+        res.statusCode = 503;
         return;
       }
       if (req.method == 'GET' && (req.uri.path == '/' || req.uri.path == '/index.html')) {

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2.0: cleartext HTTP is blocked everywhere except localhost — the aria2
+     engine's RPC server is loopback-only, and local test addresses must keep
+     working for the developer tools. All other downloads must use HTTPS
+     (plain HTTP downloads now fail; users are told to use https:// links). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

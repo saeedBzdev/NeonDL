@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:path/path.dart' as pth;
 
 import 'analytics.dart';
+import 'aria2.dart';
 import 'backup.dart';
 import 'checksum.dart';
 import 'dup.dart';
@@ -17,7 +18,9 @@ import 'models.dart';
 import 'net.dart';
 import 'refresh.dart';
 import 'scheduler.dart';
+import 'sanitize.dart';
 import 'segments.dart';
+import 'secrets.dart';
 import 'store.dart';
 import 'torrent.dart';
 
@@ -128,6 +131,15 @@ class DownloadManager extends Notifier {
   Future<void> init(String dataDir, {String defaultSaveDir = ''}) async {
     store = Store(dataDir);
     settings = await store.loadSettings();
+    // v2.0: decrypt the Keystore-protected proxy password back into memory.
+    if (settings.proxy.pass.startsWith('enc:v1:')) {
+      settings.proxy = ProxyConfig(
+          type: settings.proxy.type,
+          host: settings.proxy.host,
+          port: settings.proxy.port,
+          user: settings.proxy.user,
+          pass: await unprotectSecret(settings.proxy.pass));
+    }
     if (settings.saveDir.isEmpty) settings.saveDir = defaultSaveDir;
     tasks
       ..clear()
@@ -185,7 +197,14 @@ class DownloadManager extends Notifier {
     // Apply first (instant UI: language/theme), then persist.
     _onTick();
     notify();
-    await store.saveSettings(s);
+    // v2.0: persist the proxy password Keystore-encrypted; the in-memory copy
+    // keeps the plain value so the UI keeps working.
+    final stored = s;
+    if (s.proxy.pass.isNotEmpty && !s.proxy.pass.startsWith('enc:v1:')) {
+      final enc = await protectSecret(s.proxy.pass);
+      stored.proxy = ProxyConfig(type: s.proxy.type, host: s.proxy.host, port: s.proxy.port, user: s.proxy.user, pass: enc);
+    }
+    await store.saveSettings(stored);
   }
 
   // ---------------------------------------------------------------- duplicates
@@ -243,7 +262,7 @@ class DownloadManager extends Notifier {
                 url: url,
                 magnet: url,
                 kind: TaskKind.torrent,
-                fileName: m.name ?? m.infoHash,
+                fileName: m.safeName,
                 saveDir: settings.saveDir,
                 threads: settings.defaultThreads),
             startNow: startNow);
@@ -504,7 +523,7 @@ class DownloadManager extends Notifier {
   }
 
   // ---------------------------------------------------------------- engine
-  void _start(DownloadTask t) {
+  Future<void> _start(DownloadTask t) async {
     if (_runs.containsKey(t.id)) return;
     _paused.remove(t.id);
     final proxy = t.proxy ?? settings.proxy; // ProxyType.none on a task = direct
@@ -529,6 +548,21 @@ class DownloadManager extends Notifier {
       case TaskKind.ftp:
         runner = FtpDownloader(t, limiter: limiter, meter: _TeeMeter(meter, totalMeter), onProgress: progress, maxRetries: settings.maxRetries);
       case TaskKind.torrent:
+        // v2.0: aria2 engine (opt-in in Settings) with fail-open fallback to
+        // the built-in dtorrent engine when aria2 is unavailable or fails
+        // to start — downloads never break because of the engine switch.
+        if (settings.engine == 'aria2') {
+          try {
+            final bin = await locateAria2();
+            if (bin != null) {
+              runner = Aria2Runner(t, onProgress: progress, onBytes: (n) {
+                meter.add(n);
+                totalMeter.add(n);
+              });
+              break;
+            }
+          } catch (_) {}
+        }
         runner = TorrentRunner(t, onProgress: progress, onBytes: (n) {
           meter.add(n);
           totalMeter.add(n);
@@ -567,7 +601,7 @@ class DownloadManager extends Notifier {
           await f.writeAsBytes(bytes);
           t.torrentFile = f.path;
           final model = await parseTorrentFile(f.path);
-          t.fileName = model.name;
+          t.fileName = sanitizePathName(model.name);
         }
         if (_paused.contains(t.id)) return _stopped(t, run);
         await r.run();

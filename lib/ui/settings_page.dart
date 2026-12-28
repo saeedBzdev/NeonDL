@@ -668,6 +668,29 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
         const SizedBox(height: 14),
         ],
         Row(children: [
+          const NeonTile(Icons.bolt_rounded, Neon.purple, size: 36),
+          const SizedBox(width: 10),
+          Expanded(child: Text(tr('موتور تورنت/مگنت'), style: TextStyle(color: p.text, fontSize: 14, fontWeight: FontWeight.w600))),
+          DropdownButton<String>(
+            key: const ValueKey('engine-mode'),
+            value: st.engine,
+            underline: const SizedBox.shrink(),
+            items: [
+              DropdownMenuItem(value: 'builtin', child: Text(tr('داخلی'))),
+              DropdownMenuItem(value: 'aria2', child: Text('aria2')),
+            ],
+            onChanged: (v) {
+              if (v == null) return;
+              setState(() => st.engine = v);
+              _save();
+            },
+          ),
+        ]),
+        const SizedBox(height: 6),
+        Text(tr('موتور aria2 سریع‌تر است و DHT/PEX و سیدینگ دارد؛ اگر اجرا نشود، دانلود به‌طور خودکار با موتور داخلی ادامه می‌یابد.'),
+            style: TextStyle(color: p.muted, fontSize: 12)),
+        const SizedBox(height: 8),
+        Row(children: [
           const NeonTile(Icons.dns_rounded, Neon.cyan, size: 36),
           const SizedBox(width: 10),
           Expanded(child: Text(tr('DNS امن (DoH)'), style: TextStyle(color: p.text, fontSize: 14, fontWeight: FontWeight.w600))),

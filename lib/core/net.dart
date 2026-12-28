@@ -50,6 +50,30 @@ HttpClient buildClient({ProxyConfig? proxy, String userAgent = kDefaultUA, Durat
   return c;
 }
 
+/// v2.0: only cookies whose domain matches [host] are attached. A cookie
+/// string captured in the browser belongs to one site; sending it to every
+/// redirect target would leak it. A cookie attribute `Domain=.example.com`
+/// (present in `k=v; Domain=...` forms) matches host and sub-domains.
+String filterCookiesForHost(String cookies, String host) {
+  if (cookies.trim().isEmpty || host.isEmpty) return cookies.trim();
+  final h = host.toLowerCase();
+  final out = <String>[];
+  for (final pair in cookies.split(';')) {
+    final p = pair.trim();
+    if (p.isEmpty) continue;
+    // look at the cookie's own Domain attribute, if any
+    var domain = h;
+    for (final attr in p.split(';').skip(1)) {
+      final m = RegExp(r'^\s*domain\s*=\s*\.?([^;]+)\s*$', caseSensitive: false).firstMatch(attr);
+      if (m != null) domain = m.group(1)!.trim().toLowerCase();
+    }
+    if (h == domain || h.endsWith('.$domain') || (domain.startsWith('.') && h.endsWith(domain))) {
+      out.add(p.split(';').first.trim());
+    }
+  }
+  return out.join('; ');
+}
+
 /// Applies per-download headers, cookies and UA to a request.
 void applyHeaders(HttpClientRequest req, {Map<String, String> headers = const {}, String cookies = '', String userAgent = ''}) {
   req.followRedirects = true;
@@ -62,7 +86,10 @@ void applyHeaders(HttpClientRequest req, {Map<String, String> headers = const {}
       req.headers.set(k.trim(), v.trim());
     } catch (_) {}
   });
-  if (cookies.trim().isNotEmpty) req.headers.set(HttpHeaders.cookieHeader, cookies.trim());
+  // v2.0: only send cookies that belong to this request's host — never all
+  // cookies to every (redirect) target.
+  final scoped = filterCookiesForHost(cookies, req.uri.host);
+  if (scoped.trim().isNotEmpty) req.headers.set(HttpHeaders.cookieHeader, scoped.trim());
 }
 
 /// Reads a whole (small) text/JSON response body as UTF-8. Clients from

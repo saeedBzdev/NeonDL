@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'core/manager.dart';
+import 'core/models.dart' show TaskStatus;
 import 'core/remote_server.dart';
 import 'core/store.dart';
 import 'notifications.dart';
@@ -139,6 +140,7 @@ class Services {
 
   bool _fgsRunning = false;
   bool _fgsBusy = false;
+  Timer? _fgsStopTimer;
   bool isAndroid = false;
 
   /// Windows desktop build (toasts, shell open, file dialogs).
@@ -184,6 +186,10 @@ class Services {
       );
       manager.onActivity = _onActivity;
       manager.onFileReady = (p) => _ch.invokeMethod('scanFile', {'path': p}).catchError((_) => null);
+      // v2.0: light haptic feedback when a download completes (fire and forget).
+      manager.events.listen((e) {
+        if (e.kind == 'completed') HapticFeedback.mediumImpact().catchError((_) {});
+      });
     }
     // Platform network-type probe for the download network-mode setting
     // (Wi-Fi only / mobile-data only). Set before manager.init so the first
@@ -325,6 +331,30 @@ class Services {
   /// is downloading, and restores it after the service starts.
   void _onActivity(int active, int pending, String summary) async {
     final want = active > 0 || pending > 0;
+    // v2.0: keep the FGS only while downloads are actually active — when the
+    // last download finishes, stop after a 30 s grace period instead of
+    // holding the service (Android 15's 6-hour FGS cap). Periodic work does
+    // not need the service: resume-after-boot is handled by the scheduled
+    // AlarmManager path in BootReceiver.kt.
+    if (!want && _fgsRunning) {
+      _fgsStopTimer ??= Timer(const Duration(seconds: 30), () async {
+        _fgsStopTimer = null;
+        if (_fgsBusy || !_fgsRunning) return;
+        if (manager.tasks.any((t) => t.status == TaskStatus.downloading || t.status == TaskStatus.queued || t.status == TaskStatus.scheduled || t.status == TaskStatus.waiting)) {
+          return; // something started again during the grace period
+        }
+        try {
+          await FlutterForegroundTask.stopService();
+        } catch (_) {}
+        _fgsRunning = false;
+        widgetBridge?.pushNow();
+      });
+      return;
+    }
+    if (want) {
+      _fgsStopTimer?.cancel();
+      _fgsStopTimer = null;
+    }
     if (_fgsBusy) return;
     _fgsBusy = true;
     try {
@@ -348,9 +378,9 @@ class Services {
               notificationTitle: tr('نئون دانلود'), notificationText: DownloadNotifications.summaryText(manager));
         }
       } else if (!want && _fgsRunning) {
+        // (v2.0: handled by the 30 s grace timer above; kept out of the busy path.)
         await FlutterForegroundTask.stopService();
         _fgsRunning = false;
-        // The service stopped: make sure the widget / tile show the final state.
         widgetBridge?.pushNow();
       }
     } catch (_) {
@@ -516,6 +546,8 @@ class Services {
   }
 
   // ------------------------------------------------------------ remote server
+  /// v2.0: fail-safe — when Wi-Fi is unavailable the server simply refuses
+  /// to start (the UI shows the error); it never binds to 0.0.0.0 on data.
   Future<String> startRemote() async {
     remoteAddress = await remote.start();
     return remoteAddress!;

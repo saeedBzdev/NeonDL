@@ -357,6 +357,12 @@ class AppSettings {
   String dohUrl;
   /// v1.9: floating window over other apps (Android, off by default).
   bool overlay;
+  /// v2.0: torrent/magnet engine: 'builtin' (dtorrent) or 'aria2'.
+  /// 'aria2' falls back to the built-in engine when the binary can't start.
+  String engine;
+  /// v2.0: aria2 seeding ratio (0 = seed until stopped) and time (minutes).
+  double seedRatio;
+  int seedTime;
 
   AppSettings({
     this.defaultThreads = 8,
@@ -388,6 +394,9 @@ class AppSettings {
     this.dohMode = 'off',
     this.dohUrl = '',
     this.overlay = false,
+    this.engine = 'builtin',
+    this.seedRatio = 0,
+    this.seedTime = 0,
   });
 
   Map<String, dynamic> toJson() => {
@@ -419,6 +428,9 @@ class AppSettings {
         'doh': dohMode,
         'dohUrl': dohUrl,
         'overlay': overlay,
+        'engine': engine,
+        'seedRatio': seedRatio,
+        'seedTime': seedTime,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -454,6 +466,9 @@ class AppSettings {
         dohMode: const ['off', 'cloudflare', 'google', 'adguard', 'custom'].contains(j['doh']) ? j['doh'] as String : 'off',
         dohUrl: j['dohUrl'] ?? '',
         overlay: j['overlay'] ?? false,
+        engine: j['engine'] == 'aria2' ? 'aria2' : 'builtin',
+        seedRatio: (j['seedRatio'] is num) ? (j['seedRatio'] as num).toDouble() : 0.0,
+        seedTime: j['seedTime'] ?? 0,
       );
 }
 

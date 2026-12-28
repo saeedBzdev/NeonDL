@@ -11,17 +11,25 @@ import 'package:path/path.dart' as p;
 
 import 'models.dart';
 import 'net.dart';
+import 'sanitize.dart' show isInsideDir;
 
 /// Maps a URL to a relative local path inside the archive folder.
+/// v2.0: each decoded segment is sanitized (`%2e%2e%2f` etc. can no longer
+/// escape the save folder) and the result is checked against traversal.
 String localPathFor(Uri u, {bool isPage = false}) {
   var path = u.path;
   if (path.isEmpty || path.endsWith('/')) path = '${path}index.html';
-  var segs = path.split('/').where((s) => s.isNotEmpty).map((s) {
+  var segs = path.split('/').where((s) => s.isNotEmpty && s != '.' && s != '..').map((s) {
     try {
       s = Uri.decodeComponent(s);
     } catch (_) {}
-    return s.replaceAll(RegExp(r'[\\:*?"<>|]'), '_');
-  }).toList();
+    // re-check after decoding: an encoded `%2e%2e` decodes to `..` here
+    if (s == '.' || s == '..' || s.isEmpty) return '_';
+    s = s.replaceAll(RegExp(r'[/\\:*?"<>|]'), '_');
+    if (s.startsWith('.')) s = '_${s.substring(1)}';
+    if (s.length > 150) s = s.substring(0, 150);
+    return s.isEmpty ? '_' : s;
+  }).where((s) => s.isNotEmpty && s != '.' && s != '..').toList();
   if (segs.isEmpty) segs = ['index.html'];
   var last = segs.removeLast();
   if (u.hasQuery) {
@@ -94,6 +102,8 @@ class WebArchiver {
   }
 
   Future<void> _write(String rel, List<int> data) async {
+    // v2.0: hard containment check — a rewritten path can never escape outDir.
+    if (!isInsideDir(outDir, p.join(outDir, rel))) return;
     final f = File(p.join(outDir, rel));
     await f.parent.create(recursive: true);
     await f.writeAsBytes(data);

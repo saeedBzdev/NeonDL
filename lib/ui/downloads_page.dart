@@ -289,19 +289,27 @@ class DownloadsPageState extends State<DownloadsPage> {
                       padding: const EdgeInsets.fromLTRB(14, 6, 14, kDockClearance),
                       itemCount: list.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (c, i) => TaskCard(
-                        task: list[i],
-                        services: s,
-                        selected: _sel.contains(list[i].id),
-                        selecting: _sel.isNotEmpty,
+                      itemBuilder: (c, i) {
+                        final t = list[i];
+                        return _swipeable(
+                          context,
+                          t,
+                          TaskCard(
+                            key: ValueKey('row-${t.id}'),
+                            task: t,
+                            services: s,
+                            selected: _sel.contains(t.id),
+                            selecting: _sel.isNotEmpty,
                         // v1.8: long-press opens the item's context menu (Select is its
                         // first entry); while selecting it keeps toggling the selection.
                         onLongPress: () => _sel.isNotEmpty
-                            ? setState(() => _toggle(list[i].id))
-                            : _contextMenu(list[i]),
-                        onTap: () => _sel.isNotEmpty ? setState(() => _toggle(list[i].id)) : showTaskSheet(context, s, list[i]),
+                            ? setState(() => _toggle(t.id))
+                            : _contextMenu(t),
+                        onTap: () => _sel.isNotEmpty ? setState(() => _toggle(t.id)) : showTaskSheet(context, s, t),
                       ),
-                    ),
+                  );
+                  },
+            ),
             ),
           ]),
           PositionedDirectional(
@@ -312,6 +320,55 @@ class DownloadsPageState extends State<DownloadsPage> {
           ),
         ]);
       },
+    );
+  }
+
+  /// v2.0: Apple-style swipe actions on a download row (mobile list):
+  /// swipe right → pause / resume, swipe left → delete (confirm + undo).
+  /// Deleting is done manually so the row can disappear via the manager
+  /// notification instead of the Dismissible animation.
+  Widget _swipeable(BuildContext context, DownloadTask t, Widget child) {
+    final m = s.manager;
+    final active = t.status == TaskStatus.downloading || t.status == TaskStatus.queued || t.status == TaskStatus.scheduled || t.status == TaskStatus.waiting;
+    Widget bg(IconData icon, Color color, bool left) => Container(
+          alignment: left ? Alignment.centerRight : Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 22),
+          margin: const EdgeInsets.symmetric(vertical: 5),
+          decoration: BoxDecoration(color: color.withValues(alpha: .18), borderRadius: BorderRadius.circular(16), border: Border.all(color: color.withValues(alpha: .5))),
+          child: Icon(icon, color: color),
+        );
+    return Dismissible(
+      key: ValueKey('swipe-${t.id}'),
+      direction: _sel.isNotEmpty ? DismissDirection.none : DismissDirection.horizontal,
+      background: bg(active ? Icons.pause_rounded : Icons.play_arrow_rounded, active ? Neon.orange : Neon.green, false),
+      secondaryBackground: bg(Icons.delete_outline_rounded, Neon.red, true),
+      confirmDismiss: (dir) async {
+        if (dir == DismissDirection.startToEnd) {
+          if (active) {
+            m.pause(t.id);
+          } else {
+            m.resume(t.id);
+          }
+          HapticFeedback.selectionClick();
+          return false;
+        }
+        final withFile = await confirmDelete(context, 1);
+        if (withFile == null) return false;
+        final saved = t;
+        await m.remove(t.id, deleteFile: withFile);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            duration: const Duration(seconds: 6),
+            content: Text(tr('حذف شد: {name}', {'name': saved.fileName})),
+            action: SnackBarAction(
+              label: tr('لغو'),
+              onPressed: () => m.add(saved, startNow: false),
+            ),
+          ));
+        }
+        return false;
+      },
+      child: child,
     );
   }
 

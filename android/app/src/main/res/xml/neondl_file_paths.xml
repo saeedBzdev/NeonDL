@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Paths NeonDL may hand to other apps when the user taps "Open" on a finished
-     download: shared storage (default /storage/emulated/0/Download/NeonDL), the
-     app's own dirs and — for a custom save folder on an SD card — any path. -->
+<!-- v2.0: restricted. NeonDL hands a finished download to another app ("Open")
+     only for files in its own downloads folders — never the whole storage
+     tree and never arbitrary paths. Covers the default public
+     Download/NeonDL folder, the app-specific external files dir and the app's
+     internal files dir (where downloads fall back when public storage is not
+     writable). Custom user folders outside these trees are opened through the
+     system "Open with" fallback in FileOpener.kt instead of FileProvider. -->
 <paths>
-    <external-path name="external" path="." />
-    <external-files-path name="external_files" path="." />
-    <external-cache-path name="external_cache" path="." />
-    <files-path name="files" path="." />
-    <cache-path name="cache" path="." />
-    <root-path name="root" path="." />
+    <external-path name="downloads" path="Download/NeonDL" />
+    <external-files-path name="external_files" path="Download" />
+    <files-path name="files" path="NeonDL" />
 </paths>

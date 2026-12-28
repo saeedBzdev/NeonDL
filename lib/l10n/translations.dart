@@ -20,6 +20,13 @@ const Map<String, List<String>> kTranslations = {
   'مکث': ['Pause', 'إيقاف مؤقت', '暂停'],
   'ادامه': ['Resume', 'استئناف', '继续'],
   'لغو': ['Cancel', 'إلغاء', '取消'],
+  // v2.0 strings
+  'شروع دانلود مگنت؟': ['Start magnet download?', 'بدء تنزيل المغنت؟', '开始磁力链下载？'],
+  'این صفحه یک لینک مگنت باز کرده است. دانلود شروع شود؟': ['This page opened a magnet link. Start downloading it?', 'فتحت هذه الصفحة رابط مغنت. هل يبدأ التنزيل؟', '此页面打开了一个磁力链，是否开始下载？'],
+  'موتور تورنت/مگنت': ['Torrent/magnet engine', 'محرك التورنت/المغنت', '种子/磁力链引擎'],
+  'داخلی': ['Built-in', 'مدمج', '内置'],
+  'موتور aria2 سریع‌تر است و DHT/PEX و سیدینگ دارد؛ اگر اجرا نشود، دانلود به‌طور خودکار با موتور داخلی ادامه می‌یابد.': ['aria2 is faster with DHT/PEX and seeding; if it fails to start, downloads automatically continue with the built-in engine.', 'محرك aria2 أسرع و يدعم DHT/PEX والبذر؛ إذا لم يعمل، يتابع التنزيل تلقائيًا بالمحرك المدمج.', 'aria2 引擎更快，支持 DHT/PEX 和做种；若无法启动，下载会自动改用内置引擎继续。'],
+  'حذف شد: {name}': ['Deleted: {name}', 'تم الحذف: {name}', '已删除：{name}'],
   'نئون دانلود': ['NeonDL', 'NeonDL', 'NeonDL'],
   'منتظر بازه‌ی زمانی ({n})': ['Waiting for download window ({n})', 'بانتظار نافذة التنزيل ({n})', '等待下载时段 ({n})'],
   'دانلودهای زمان‌بندی‌شده: {n}': ['Scheduled downloads: {n}', 'التنزيلات المجدولة: {n}', '计划下载：{n}'],

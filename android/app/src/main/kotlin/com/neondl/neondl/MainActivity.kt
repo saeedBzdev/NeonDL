@@ -233,7 +233,11 @@ class MainActivity : FlutterActivity() {
         // EXTRA_TEXT may be a CharSequence (e.g. a Spanned from some apps): getStringExtra() is null then.
         Intent.ACTION_SEND -> (i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
             ?: i.getStringExtra(Intent.EXTRA_SUBJECT))?.takeIf { it.isNotBlank() }
-        Intent.ACTION_VIEW -> i.dataString
+        // v2.0: ACTION_VIEW is only accepted for magnet: links (the manifest
+        // filter is magnet-only). A VIEW/SEND "open with" of a local file from
+        // another app is ignored — NeonDL's private downloads must not be
+        // readable through this activity.
+        Intent.ACTION_VIEW -> i.dataString?.takeIf { it.startsWith("magnet:", ignoreCase = true) }
         else -> null
     }
 
@@ -275,6 +279,9 @@ class MainActivity : FlutterActivity() {
                     "networkType" -> result.success(networkType())
                     "manufacturer" -> result.success(Build.MANUFACTURER ?: "")
                     "sdkInt" -> result.success(Build.VERSION.SDK_INT)
+                    // v2.0: native library dir — where jniLibs libaria2.so (the aria2
+                    // engine binary) was unpacked by the package manager.
+                    "nativeLibDir" -> result.success(applicationInfo.nativeLibraryDir)
                     "publicDownloads" -> result.success(
                         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath)
                     // v1.9: floating window (SYSTEM_ALERT_WINDOW, opt-in).

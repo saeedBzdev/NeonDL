@@ -24,7 +24,9 @@ extension AppLangX on AppLang {
       };
 }
 
-AppLang langFromCode(String? code) => AppLang.values.firstWhere((l) => l.name == code, orElse: () => AppLang.fa);
+// v2.0: single default source — AppSettings.language defaults to 'en', so the
+// fallback here must match (a code that isn't fa/en/ar/zh means "default app").
+AppLang langFromCode(String? code) => AppLang.values.firstWhere((l) => l.name == code, orElse: () => AppLang.en);
 
 class L10n {
   L10n._();

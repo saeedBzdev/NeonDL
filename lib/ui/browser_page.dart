@@ -361,8 +361,26 @@ class _BrowserPageState extends State<BrowserPage> {
 
   void _download(_Tab tab, String url) {
     if (url.startsWith('magnet:')) {
-      widget.services.manager.addUrls([url], startNow: true);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('مگنت به دانلودها اضافه شد'))));
+      // v2.0: confirm before starting a magnet download from the internal
+      // browser — a page can drop arbitrary magnet links into the queue.
+      showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(tr('شروع دانلود مگنت؟'), style: TextStyle(color: context.pal.text)),
+          content: Text(tr('این صفحه یک لینک مگنت باز کرده است. دانلود شروع شود؟'), style: TextStyle(color: context.pal.muted)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('لغو'))),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(c);
+                widget.services.manager.addUrls([url], startNow: true);
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('مگنت به دانلودها اضافه شد'))));
+              },
+              child: Text(tr('دانلود')),
+            ),
+          ],
+        ),
+      );
       return;
     }
     showAddSheet(context, widget.services,

@@ -71,8 +71,13 @@ android {
                 throw GradleException("android/app/key.properties is missing: refusing to sign the release APK with the debug key")
             }
             signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // v2.0: R8 minification + resource shrinking. Keeps the APK smaller
+            // and strips unused code. Keeps what Flutter needs (see
+            // proguard-rules.pro); the flutter gradle plugin ships default
+            // consumer rules for the engine/plugins.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

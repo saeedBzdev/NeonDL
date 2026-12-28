@@ -26,22 +26,53 @@ class BackupData {
   });
 }
 
+/// Scrubs secrets out of a serialized settings map for a default backup
+/// export: the proxy password (and any encrypted leftovers) are removed.
+Map<String, dynamic> settingsJsonWithoutSecrets(AppSettings s) {
+  final j = Map<String, dynamic>.from(s.toJson());
+  final proxy = Map<String, dynamic>.from(j['proxy'] as Map? ?? {});
+  proxy['pass'] = '';
+  j['proxy'] = proxy;
+  return j;
+}
+
 /// Serialises a backup. Pretty-printed so the file stays human-inspectable.
+/// v2.0: passwords are excluded by default; [includeSecrets] (with an
+/// [encryptSecret] callback, e.g. [encryptForBackup]) exports the proxy
+/// password in Keystore-encrypted form (useless on another device, but not
+/// plain text on disk).
 String encodeBackup({
   required List<DownloadTask> tasks,
   required AppSettings settings,
   List<HistoryEntry> history = const [],
   DateTime? exportedAt,
+  bool includeSecrets = false,
+  Future<String> Function(String plain)? encryptSecret,
 }) =>
     const JsonEncoder.withIndent('  ').convert({
       'app': kBackupMarker,
       'format': kBackupFormat,
       'appVersion': kAppVersion,
       'exportedAt': (exportedAt ?? DateTime.now()).millisecondsSinceEpoch,
-      'settings': settings.toJson(),
+      'settings': includeSecrets && encryptSecret != null
+          ? _settingsJsonWithEncryptedSecrets(settings, encryptSecret)
+          : settingsJsonWithoutSecrets(settings),
       'tasks': tasks.map((t) => t.toJson()).toList(),
       'history': history.map((h) => h.toJson()).toList(),
     });
+
+Map<String, dynamic> _settingsJsonWithEncryptedSecrets(AppSettings settings, Future<String> Function(String) enc) {
+  final j = Map<String, dynamic>.from(settings.toJson());
+  final proxy = Map<String, dynamic>.from(j['proxy'] as Map? ?? {});
+  // Secrets encryption is applied earlier in the async export path
+  // (settings.exportBackupWithEncryptedSecrets in services.dart); a value
+  // that is not already marked `enc:` is simply dropped here so no plain
+  // password can reach the backup file.
+  final pass = '${proxy['pass'] ?? ''}';
+  proxy['pass'] = pass.startsWith('enc:') ? pass : '';
+  j['proxy'] = proxy;
+  return j;
+}
 
 /// Parses and validates a backup file's text. Throws [FormatException] with
 /// a short reason for anything that is not a well-formed NeonDL backup —
