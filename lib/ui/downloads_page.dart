@@ -324,12 +324,19 @@ class DownloadsPageState extends State<DownloadsPage> {
   }
 
   /// v2.0: Apple-style swipe actions on a download row (mobile list):
-  /// swipe right → pause / resume, swipe left → delete (confirm + undo).
+  /// physical right → pause / resume, physical left → delete (confirm + undo).
+  /// In RTL locales Dismissible directions flip, so the backgrounds and the
+  /// direction checks are swapped when the text direction is RTL — the on-screen
+  /// mapping stays the same either way.
   /// Deleting is done manually so the row can disappear via the manager
   /// notification instead of the Dismissible animation.
   Widget _swipeable(BuildContext context, DownloadTask t, Widget child) {
     final m = s.manager;
     final active = t.status == TaskStatus.downloading || t.status == TaskStatus.queued || t.status == TaskStatus.scheduled || t.status == TaskStatus.waiting;
+    final resumable = t.status == TaskStatus.paused || t.status == TaskStatus.failed;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    // Physical right = (rtl ? endToStart : startToEnd)
+    final rightDir = rtl ? DismissDirection.endToStart : DismissDirection.startToEnd;
     Widget bg(IconData icon, Color color, bool left) => Container(
           alignment: left ? Alignment.centerRight : Alignment.centerLeft,
           padding: const EdgeInsets.symmetric(horizontal: 22),
@@ -343,7 +350,12 @@ class DownloadsPageState extends State<DownloadsPage> {
       background: bg(active ? Icons.pause_rounded : Icons.play_arrow_rounded, active ? Neon.orange : Neon.green, false),
       secondaryBackground: bg(Icons.delete_outline_rounded, Neon.red, true),
       confirmDismiss: (dir) async {
-        if (dir == DismissDirection.startToEnd) {
+        if (dir == rightDir) {
+          if (!active && !resumable) {
+            // Completed / cancelled downloads: nothing to pause or resume.
+            HapticFeedback.selectionClick();
+            return false;
+          }
           if (active) {
             m.pause(t.id);
           } else {
