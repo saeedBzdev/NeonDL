@@ -346,8 +346,15 @@ class DownloadsPageState extends State<DownloadsPage> {
         );
     return Dismissible(
       key: ValueKey('swipe-${t.id}'),
-      direction: _sel.isNotEmpty ? DismissDirection.none : DismissDirection.horizontal,
-      background: bg(active ? Icons.pause_rounded : Icons.play_arrow_rounded, active ? Neon.orange : Neon.green, false),
+      // Finished downloads: no pause/resume side at all — only delete on left.
+      direction: _sel.isNotEmpty
+          ? DismissDirection.none
+          : (active || resumable
+              ? DismissDirection.horizontal
+              : (rtl ? DismissDirection.startToEnd : DismissDirection.endToStart)),
+      background: (active || resumable)
+          ? bg(active ? Icons.pause_rounded : Icons.play_arrow_rounded, active ? Neon.orange : Neon.green, false)
+          : null,
       secondaryBackground: bg(Icons.delete_outline_rounded, Neon.red, true),
       confirmDismiss: (dir) async {
         if (dir == rightDir) {
