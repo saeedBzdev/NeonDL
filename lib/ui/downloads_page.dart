@@ -344,6 +344,8 @@ class DownloadsPageState extends State<DownloadsPage> {
           decoration: BoxDecoration(color: color.withValues(alpha: .18), borderRadius: BorderRadius.circular(16), border: Border.all(color: color.withValues(alpha: .5))),
           child: Icon(icon, color: color),
         );
+    final deleteBg = bg(Icons.delete_outline_rounded, Neon.red, true);
+    final idleBg = Container(margin: const EdgeInsets.symmetric(vertical: 5));
     return Dismissible(
       key: ValueKey('swipe-${t.id}'),
       // Finished downloads: no pause/resume side at all — only delete on left.
@@ -352,10 +354,16 @@ class DownloadsPageState extends State<DownloadsPage> {
           : (active || resumable
               ? DismissDirection.horizontal
               : (rtl ? DismissDirection.startToEnd : DismissDirection.endToStart)),
+      // Dismissible requires a non-null background when secondaryBackground is
+      // set — for finished tasks we pass an invisible placeholder instead of
+      // the play/pause icon. In RTL the delete-only direction flips, so the
+      // delete background has to swap sides too.
       background: (active || resumable)
           ? bg(active ? Icons.pause_rounded : Icons.play_arrow_rounded, active ? Neon.orange : Neon.green, false)
-          : null,
-      secondaryBackground: bg(Icons.delete_outline_rounded, Neon.red, true),
+          : (rtl ? deleteBg : idleBg),
+      secondaryBackground: (active || resumable)
+          ? deleteBg
+          : (rtl ? idleBg : deleteBg),
       confirmDismiss: (dir) async {
         if (dir == rightDir) {
           if (!active && !resumable) {
